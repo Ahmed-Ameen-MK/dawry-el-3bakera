@@ -1,0 +1,18 @@
+/* pages.css — 404 + blocked */
+.center-stage { min-height: calc(100vh - 140px); display: grid; place-items: center; padding: 30px 16px; }
+.state-card {
+  width: 100%; max-width: 520px; text-align: center; padding: 44px 30px;
+  background: rgba(255,255,255,.9); border: 1px solid var(--line); border-radius: 32px; box-shadow: var(--shadow-lg);
+}
+.state-big { font-family: var(--font-display); font-size: clamp(96px, 24vw, 150px); line-height: 1; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.state-icon { width: 88px; height: 88px; border-radius: 28px; display: grid; place-items: center; margin: 0 auto 18px; font-size: 38px; color: #fff; background: var(--grad); box-shadow: 0 16px 40px rgba(108,76,255,.4); }
+.state-icon.red { background: linear-gradient(135deg, #e5484d, #ff7a59); box-shadow: 0 16px 40px rgba(229,72,77,.4); }
+.state-card h1 { font-family: var(--font-display); font-weight: 400; font-size: 34px; margin: 6px 0 10px; }
+.state-card p { color: var(--ink3); font-weight: 500; margin-bottom: 24px; }
+.state-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.sbtn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 24px; border-radius: 14px; border: none; font-weight: 800; font-size: 15px; cursor: pointer; text-decoration: none; }
+.sbtn.primary { background: var(--grad); color: #fff; box-shadow: 0 10px 26px rgba(108,76,255,.35); }
+.sbtn.soft { background: var(--bg2); color: var(--ink); border: 1px solid var(--line); }
+.pulse-line { display: inline-flex; align-items: center; gap: 8px; margin-top: 22px; font-size: 13px; color: var(--ink3); font-weight: 700; }
+.pulse-line i { width: 9px; height: 9px; border-radius: 50%; background: var(--red); animation: blink 1.4s infinite; }
+@keyframes blink { 50% { opacity: .25; transform: scale(.7) } }

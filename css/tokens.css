@@ -1,0 +1,78 @@
+/* ═══════════════════════════════════════════════════════
+   tokens.css — هوية دوري العباقرة الجديدة (Aurora)
+   تُحمَّل آخر شيء في كل الصفحات لتوحيد الألوان والخطوط
+   ═══════════════════════════════════════════════════════ */
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&family=Lalezar&display=swap');
+
+:root {
+  --bg: #ffffff;
+  --bg2: #f4f2ff;
+  --bg3: #e8e4ff;
+  --ink: #17123f;
+  --ink2: #3a3470;
+  --ink3: #6f6b9c;
+  --line: #ddd8f5;
+  --line2: rgba(23, 18, 63, 0.07);
+  --blue: #6c4cff;
+  --blue-hover: #5a3ae8;
+  --blue-light: #efebff;
+  --purple: #9b6bff;
+  --pink: #ff5fa2;
+  --cyan: #22d3ee;
+  --green: #12a36b;
+  --green-bg: #e8f9f1;
+  --red: #e5484d;
+  --red-bg: #fff0f0;
+  --gold: #d4900a;
+  --gold-bg: #fff6df;
+  --radius: 22px;
+  --radius-sm: 14px;
+  --shadow: 0 6px 30px rgba(76, 52, 200, 0.10);
+  --shadow-lg: 0 18px 60px rgba(76, 52, 200, 0.18);
+  --grad: linear-gradient(135deg, #6c4cff 0%, #9b6bff 55%, #ff5fa2 120%);
+  --font-display: 'Lalezar', 'Cairo', sans-serif;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: 'Cairo', sans-serif;
+  color: var(--ink);
+  background:
+    radial-gradient(900px 500px at 85% -10%, rgba(155, 107, 255, 0.22), transparent 60%),
+    radial-gradient(700px 480px at -5% 8%, rgba(34, 211, 238, 0.16), transparent 60%),
+    radial-gradient(800px 600px at 50% 110%, rgba(255, 95, 162, 0.12), transparent 60%),
+    #f7f6ff;
+  background-attachment: fixed;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  line-height: 1.6;
+}
+
+::selection { background: rgba(108, 76, 255, 0.25); }
+input, textarea, select, button { font-family: 'Cairo', sans-serif; }
+
+/* منع النسخ في الأسئلة فقط (كما كان) */
+.q-text, .option-btn, .options-grid { -webkit-user-select: none; user-select: none; }
+
+/* ── تحسينات على المكوّنات القديمة لتناسب الهوية الجديدة ── */
+.card, .side-lb-card, .stat-card, .gift-card, .modal-box, .daily-tasks-panel {
+  border-radius: var(--radius);
+}
+.card { border-color: var(--line); box-shadow: var(--shadow); background: rgba(255,255,255,0.88); backdrop-filter: blur(10px); }
+.btn-primary, .contact-send-btn, .btn-confirm {
+  background: var(--grad) !important;
+  border: none;
+  box-shadow: 0 8px 22px rgba(108, 76, 255, 0.30);
+}
+.btn-primary:hover, .contact-send-btn:hover { filter: brightness(1.06); transform: translateY(-1px); }
+.btn-play-big { background: var(--grad) !important; box-shadow: 0 16px 44px rgba(108, 76, 255, 0.38) !important; }
+.user-banner { background: var(--grad) !important; border: none !important; box-shadow: 0 14px 40px rgba(108,76,255,.28); }
+.stat-card { background: rgba(255,255,255,.9); box-shadow: var(--shadow); }
+.form-group input, .form-group select, .contact-panel textarea, .contact-panel input {
+  border-radius: 12px;
+}
+.form-group input:focus, .form-group select:focus { border-color: var(--blue); box-shadow: 0 0 0 4px rgba(108,76,255,.14); }
+.tab-switcher { border-radius: 16px; }
+.tab-btn.active { background: var(--grad); color: #fff; }

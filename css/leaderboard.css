@@ -1,0 +1,20 @@
+/* leaderboard.css */
+.lb-card { background: rgba(255,255,255,.9); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 22px; }
+.lb-search { position: relative; margin-bottom: 14px; }
+.lb-search input { width: 100%; background: var(--bg2); border: 1.5px solid transparent; border-radius: 14px; padding: 13px 44px 13px 14px; font-size: 15px; color: var(--ink); outline: none; transition: all .15s; }
+.lb-search input:focus { border-color: var(--blue); background: #fff; box-shadow: 0 0 0 4px rgba(108,76,255,.12); }
+.lb-search i { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); color: var(--ink3); pointer-events: none; }
+.lb-empty { text-align: center; color: var(--ink3); padding: 40px; }
+.lb-row { display: flex; align-items: center; gap: 14px; padding: 12px 10px; border-radius: 16px; transition: background .15s; border-bottom: 1px solid var(--line2); }
+.lb-row:hover { background: var(--bg2); }
+.lb-row:nth-child(-n+3) { background: linear-gradient(90deg, rgba(108,76,255,.06), transparent); }
+.lb-rank { width: 34px; text-align: center; font-weight: 900; font-size: 16px; color: var(--ink3); flex-shrink: 0; }
+.lb-rank.gold { color: #d9a400; font-size: 20px; } .lb-rank.silver { color: #8f98a8; font-size: 20px; } .lb-rank.bronze { color: #b87333; font-size: 20px; }
+.lb-avatar-wrap { position: relative; flex-shrink: 0; }
+.lb-avatar { width: 44px; height: 44px; border-radius: 50%; background: var(--grad); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 17px; overflow: hidden; border: 2px solid #fff; box-shadow: 0 2px 8px rgba(76,52,200,.25); }
+.lb-info { flex: 1; min-width: 0; }
+.lb-name { font-size: 15px; font-weight: 800; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-country { font-size: 12px; color: var(--ink3); }
+.lb-pts { font-size: 16px; font-weight: 900; color: var(--blue); white-space: nowrap; }
+.status-dot { position: absolute; bottom: 0; left: 0; width: 12px; height: 12px; border-radius: 50%; border: 2px solid #fff; z-index: 2; }
+.status-dot.online { background: #2ecc71; } .status-dot.in-match { background: #e74c3c; }

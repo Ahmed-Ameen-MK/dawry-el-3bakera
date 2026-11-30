@@ -1,0 +1,12 @@
+/* match-page.css — صفحة المباراة المنفصلة */
+.match-shell { max-width: 880px; padding-bottom: 40px; }
+.match-body { padding-top: env(safe-area-inset-top); }
+.section { padding: 40px 0; }
+.match-loading {
+  position: fixed; inset: 0; z-index: 9990; background: #f7f6ff;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  font-weight: 800; color: var(--ink2); transition: opacity .3s;
+}
+.match-loading.hide { opacity: 0; pointer-events: none; }
+.match-loading .search-ring { display: block; }
+#call-friend-panel { border-radius: 20px !important; }
