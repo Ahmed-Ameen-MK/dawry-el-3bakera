@@ -1,1 +1,99 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>لوحة الإدارة — دوري العباقرة</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" type="image/png" href="/icon.png">
+<!-- المحتوى مخفي حتى يتأكد admin.js أن المستخدم أدمن، وإلا يُحوَّل لـ 404 -->
+<style>html:not(.admin-ok) body { visibility: hidden; }</style>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<link rel="stylesheet" href="/css/base.css">
+<link rel="stylesheet" href="/css/admin.css">
+<link rel="stylesheet" href="/css/tokens.css">
+</head>
+<body class="admin-body">
 
+<aside class="sidebar" id="sidebar">
+  <div class="side-brand"><span class="logo-mark"><i class="fa-solid fa-shield-halved"></i></span>
+    <div><b>لوحة الإدارة</b><small id="me-name">—</small></div></div>
+  <nav class="side-nav">
+    <button class="side-link active" data-sec="accounts"><i class="fa-solid fa-users"></i><span>الحسابات</span></button>
+    <button class="side-link" data-sec="inbox"><i class="fa-solid fa-inbox"></i><span>الرسائل والتقييمات</span><em class="side-badge" id="badge-inbox" hidden>0</em></button>
+    <button class="side-link" data-sec="characters"><i class="fa-solid fa-user-graduate"></i><span>الشخصيات</span></button>
+  </nav>
+  <div class="side-foot">
+    <a href="/" class="side-link"><i class="fa-solid fa-arrow-right-from-bracket"></i><span>خروج للموقع</span></a>
+  </div>
+</aside>
+
+<main class="content">
+
+  <!-- ═════════ الحسابات ═════════ -->
+  <section class="panel active" id="sec-accounts">
+    <header class="panel-head">
+      <div><h1>الحسابات</h1><p>مرتّبة من الأعلى نقاطاً للأقل — حدّد حسابات ثم نفّذ إجراء.</p></div>
+      <div class="stat-row" id="acc-stats"></div>
+    </header>
+    <div class="toolbar">
+      <div class="search"><i class="fa-solid fa-magnifying-glass"></i><input id="acc-search" placeholder="ابحث بالاسم أو البريد أو الدولة..."></div>
+      <label class="chk-all"><input type="checkbox" id="acc-all"> تحديد الكل</label>
+    </div>
+    <div class="bulkbar" id="bulkbar" hidden>
+      <b><span id="sel-count">0</span> محدّد</b>
+      <button class="abtn danger" data-act="blocked"><i class="fa-solid fa-ban"></i> حظر</button>
+      <button class="abtn ok" data-act="user"><i class="fa-solid fa-unlock"></i> رفع الحظر / مستخدم عادي</button>
+      <button class="abtn gold" data-act="admin"><i class="fa-solid fa-user-shield"></i> ترقية لأدمن</button>
+      <button class="abtn ghost" id="clear-sel">إلغاء التحديد</button>
+    </div>
+    <div class="list" id="acc-list"><div class="empty">جاري التحميل...</div></div>
+  </section>
+
+  <!-- ═════════ الرسائل ═════════ -->
+  <section class="panel" id="sec-inbox">
+    <header class="panel-head"><div><h1>الرسائل والتقييمات</h1><p>رسائل المستخدمين، تقييماتهم، عروض شراء الموقع، ومشاركات القنوات.</p></div></header>
+    <div class="subtabs" id="inbox-tabs">
+      <button class="subtab active" data-t="message"><i class="fa-solid fa-envelope"></i> الرسائل <em id="c-message">0</em></button>
+      <button class="subtab" data-t="review"><i class="fa-solid fa-star"></i> التقييمات <em id="c-review">0</em></button>
+      <button class="subtab" data-t="buy-offer"><i class="fa-solid fa-tag"></i> عروض الشراء <em id="c-buy-offer">0</em></button>
+      <button class="subtab" data-t="shares"><i class="fa-brands fa-youtube"></i> مشاركات القنوات <em id="c-shares">0</em></button>
+    </div>
+    <div id="review-summary"></div>
+    <div class="list" id="inbox-list"><div class="empty">جاري التحميل...</div></div>
+  </section>
+
+  <!-- ═════════ الشخصيات ═════════ -->
+  <section class="panel" id="sec-characters">
+    <header class="panel-head"><div><h1>الشخصيات</h1><p>الأصدقاء المساعدون في المباراة — تظهر في المتجر وفي زر «اتصل بصديق» تلقائياً.</p></div>
+      <button class="abtn primary" id="new-char"><i class="fa-solid fa-plus"></i> شخصية جديدة</button></header>
+
+    <form class="char-form" id="char-form" autocomplete="off" hidden>
+      <h3 id="char-form-title">إضافة شخصية</h3>
+      <div class="fgrid">
+        <label>الاسم<input id="f-name" required placeholder="مثال: أينشتاين"></label>
+        <label>مدة التفكير (بالثواني)<input id="f-period" type="number" min="0" max="120" step="1" required placeholder="5"></label>
+        <label>نسبة الإجابة الصحيحة %<input id="f-correct" type="number" min="0" max="100" step="1" required placeholder="50"></label>
+        <label>السعر (عملات / ×3 استخدامات)<input id="f-price" type="number" min="0" step="1" value="3"></label>
+        <label class="span2">الوصف<textarea id="f-desc" rows="2" placeholder="نبذة قصيرة عن الشخصية"></textarea></label>
+        <label class="span2">كلمات / حروف / رموز ترفع النسبة إلى 90% (مفصولة بفواصل)<input id="f-words" placeholder="word1,word2,word3"></label>
+        <label class="span2">رابط الصورة<input id="f-image" dir="ltr" placeholder="dawry-el-3bakera.vercel.app/store/name.png"></label>
+        <label class="span2">المميزات (مفصولة بفواصل)<input id="f-features" placeholder="البرمجة,السرعة"></label>
+      </div>
+      <div class="img-preview"><img id="f-preview" alt=""><small>معاينة الصورة</small></div>
+      <div class="form-actions">
+        <button class="abtn primary" type="submit" id="char-save"><i class="fa-solid fa-floppy-disk"></i> حفظ</button>
+        <button class="abtn ghost" type="button" id="char-cancel">إلغاء</button>
+      </div>
+    </form>
+
+    <div class="char-grid" id="char-list"><div class="empty">جاري التحميل...</div></div>
+  </section>
+</main>
+
+<div class="toast" id="a-toast"></div>
+
+<script src="/js/core.js"></script>
+<script src="/js/admin.js"></script>
+</body>
+</html>
