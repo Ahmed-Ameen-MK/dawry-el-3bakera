@@ -1,0 +1,192 @@
+/* store.css — بطاقات المتجر (مستخرجة من التصميم السابق ومعاد تلوينها) */
+
+:root {
+  --bg:#ffffff; --bg2:#f5f5f7; --bg3:#e8e8ed;
+  --ink:#1d1d1f; --ink2:#3d3d3f; --ink3:#6e6e73;
+  --line:#d2d2d7; --line2:rgba(0,0,0,0.06);
+  --blue:#6c4cff; --blue-hover:#5a3ae8;
+  --green:#1d8348; --green-bg:#f0faf4;
+  --red:#c0392b; --red-bg:#fef1ef;
+  --gold:#b5882e; --gold-bg:#fdf6e3;
+  --purple:#7b2ff7;
+  --radius:18px; --radius-sm:10px;
+  --shadow:0 2px 20px rgba(0,0,0,0.08);
+  --shadow-lg:0 8px 40px rgba(0,0,0,0.14);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+/* ── HEADER ── */
+/* ── HERO ── */
+.store-hero{text-align:center;padding:52px 24px 40px;background:linear-gradient(180deg,#f5f5f7 0%,#fff 100%);border-bottom:1px solid var(--line2)}
+.store-hero .eyebrow{display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg,var(--gold-bg),#fff9e6);color:var(--gold);border:1px solid rgba(181,136,46,0.3);border-radius:20px;padding:4px 14px;font-size:12px;font-weight:700;letter-spacing:0.5px;margin-bottom:14px}
+.store-hero h1{font-size:clamp(28px,5vw,52px);font-weight:700;letter-spacing:-1.5px;color:var(--ink);margin-bottom:10px}
+.store-hero h1 span{color:var(--blue)}
+.store-hero p{font-size:15px;color:var(--ink3)}
+
+/* ── BALANCE BAR ── */
+.balance-bar{max-width:960px;margin:0 auto;padding:0 24px}
+.balance-card{background:var(--ink);border-radius:var(--radius);padding:20px 28px;display:flex;align-items:center;justify-content:space-between;margin:28px 0 36px;gap:16px;flex-wrap:wrap}
+.balance-card .lbl{font-size:13px;color:rgba(255,255,255,0.55);margin-bottom:4px}
+.balance-card .pts{font-size:32px;font-weight:700;color:#fff;letter-spacing:-1px;display:flex;align-items:center;gap:8px}
+.balance-card .pts i{font-size:18px;color:#f0c040}
+.balance-card .user-name{font-size:14px;color:rgba(255,255,255,0.7)}
+.not-logged{background:var(--bg2);border:1px solid var(--line);border-radius:var(--radius);padding:20px 28px;text-align:center;margin:28px 0 36px;font-size:14px;color:var(--ink3)}
+.not-logged a{color:var(--blue);text-decoration:none;font-weight:600}
+
+/* ── SECTION TITLE ── */
+.section-title{max-width:960px;margin:0 auto 16px;padding:0 24px;display:flex;align-items:center;gap:10px}
+.section-title h2{font-size:20px;font-weight:700;color:var(--ink);letter-spacing:-0.3px}
+.section-title .icon-wrap{width:36px;height:36px;border-radius:9px;background:var(--bg2);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--gold);font-size:15px}
+
+/* ── PRIZES GRID (4 columns on desktop) ── */
+.prizes-grid{max-width:960px;margin:0 auto;padding:0 24px 32px;display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+@media(max-width:860px){.prizes-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:520px){.prizes-grid{grid-template-columns:1fr;padding:0 16px 24px}}
+
+/* ── CHARS GRID (3 columns on desktop) ── */
+.chars-grid{max-width:960px;margin:0 auto;padding:0 24px 60px;display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+@media(max-width:860px){.chars-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:520px){.chars-grid{grid-template-columns:1fr;padding:0 16px 40px}}
+
+/* ── ITEM CARD ── */
+.item-card{background:var(--bg);border:1.5px solid var(--line);border-radius:var(--radius);overflow:hidden;transition:all 0.2s;position:relative}
+.item-card:hover{box-shadow:var(--shadow-lg);transform:translateY(-3px)}
+.item-card.owned{border-color:rgba(29,131,72,0.35);background:linear-gradient(160deg,#fff 70%,var(--green-bg) 100%)}
+.item-img-wrap{position:relative;overflow:hidden}
+.item-img-wrap img{width:100%;height:auto;display:block;object-fit:cover;transition:transform 0.35s ease}
+.item-card:hover .item-img-wrap img{transform:scale(1.04)}
+
+/* ── CHAR VIDEO BG ── */
+.char-img-container{position:relative;overflow:hidden;min-height:160px;background:#000}
+.char-bg-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0.55;z-index:0}
+.char-img-container img{position:relative;z-index:1;width:100%;height:auto;display:block;object-fit:cover;transition:transform 0.35s ease}
+.item-card:hover .char-img-container img{transform:scale(1.04)}
+.item-img-wrap .item-badge{position:absolute;top:12px;right:12px;border-radius:20px;padding:3px 10px;font-size:11px;font-weight:700}
+.item-section-label{position:absolute;bottom:0;left:0;right:0;background:linear-gradient(to top,rgba(0,0,0,0.55) 0%,transparent 100%);padding:18px 14px 10px;font-size:13px;font-weight:700;color:#fff;letter-spacing:0.2px}
+.badge-owned{background:var(--green);color:#fff}
+.badge-rare{background:linear-gradient(135deg,#b5882e,#f0c040);color:#fff}
+.badge-legendary{background:linear-gradient(135deg,#7b2ff7,#e040fb);color:#fff}
+.badge-char{background:linear-gradient(135deg,#6c4cff,#34aadc);color:#fff}
+
+.item-body{padding:16px 18px 18px}
+.item-name{font-size:16px;font-weight:700;color:var(--ink);margin-bottom:5px;letter-spacing:-0.3px;display:flex;align-items:center;gap:6px}
+.item-desc{font-size:12px;color:var(--ink3);line-height:1.6;margin-bottom:14px}
+.item-price{display:flex;align-items:center;gap:6px;font-size:16px;font-weight:700;color:var(--gold);margin-bottom:12px}
+.item-price i{font-size:12px}
+.item-price .price-num{font-size:20px;letter-spacing:-0.5px}
+.item-owned-count{font-size:13px;color:var(--green);font-weight:600;margin-bottom:12px;display:flex;align-items:center;gap:5px}
+
+/* Help button */
+.help-btn{background:none;border:none;cursor:pointer;color:var(--ink3);font-size:14px;padding:2px;transition:color 0.15s;margin-right:2px}
+.help-btn:hover{color:var(--blue)}
+
+.buy-btn{width:100%;padding:10px;border:none;border-radius:var(--radius-sm);font-family:'Cairo',sans-serif;font-size:14px;font-weight:600;cursor:pointer;transition:all 0.15s;display:flex;align-items:center;justify-content:center;gap:8px}
+.buy-btn.available{background:var(--blue);color:#fff}
+.buy-btn.available:hover{background:var(--blue-hover)}
+.buy-btn.available:active{transform:scale(0.97)}
+.buy-btn.no-funds{background:var(--bg2);color:var(--ink3);border:1px solid var(--line);cursor:not-allowed}
+.buy-btn.already-owned{background:var(--green-bg);color:var(--green);border:1px solid rgba(29,131,72,0.25);cursor:default}
+
+/* ── FRIENDS SECTION ── */
+.friends-section{max-width:960px;margin:0 auto 48px;padding:0 24px}
+.friends-card{background:var(--bg);border:1.5px solid var(--line);border-radius:var(--radius);padding:28px;box-shadow:var(--shadow)}
+.friends-header{display:flex;align-items:center;gap:12px;margin-bottom:20px}
+.friends-header .icon-wrap{width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,#eef4fb,#dde8f8);border:1px solid rgba(108,76,255,0.2);display:flex;align-items:center;justify-content:center;color:var(--blue);font-size:16px}
+.friends-header h2{font-size:19px;font-weight:700;color:var(--ink)}
+.friends-empty{text-align:center;padding:24px;color:var(--ink3);font-size:14px;background:var(--bg2);border-radius:var(--radius-sm);border:1px dashed var(--line)}
+.friends-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.friend-card{background:var(--bg2);border:1px solid var(--line);border-radius:var(--radius-sm);padding:16px;display:flex;align-items:center;gap:12px;transition:all 0.15s}
+.friend-card:hover{border-color:var(--blue);box-shadow:0 2px 12px rgba(108,76,255,0.1)}
+.friend-avatar{width:44px;height:44px;border-radius:50%;overflow:hidden;flex-shrink:0;background:var(--ink);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:16px;color:#fff}
+.friend-avatar img{width:100%;height:100%;object-fit:cover}
+.friend-info{flex:1;min-width:0}
+.friend-name{font-size:14px;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.friend-char{font-size:11px;color:var(--ink3);margin-top:2px}
+.friend-count-badge{font-size:11px;color:var(--blue);font-weight:700;background:rgba(108,76,255,0.08);border:1px solid rgba(108,76,255,0.15);border-radius:12px;padding:2px 8px;margin-top:4px;display:inline-block}
+
+/* ── MODAL CONFIRM ── */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.45);backdrop-filter:blur(10px);z-index:200;display:none;align-items:center;justify-content:center;padding:20px}
+.modal-overlay.show{display:flex}
+.modal-box{background:var(--bg);border:1px solid var(--line);border-radius:24px;padding:36px 32px;max-width:440px;width:100%;box-shadow:var(--shadow-lg);animation:pop 0.3s cubic-bezier(0.34,1.56,0.64,1);position:relative;text-align:center}
+@keyframes pop{from{opacity:0;transform:scale(0.85)}to{opacity:1;transform:scale(1)}}
+.modal-close{position:absolute;top:14px;left:14px;width:30px;height:30px;border-radius:50%;background:var(--bg2);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:13px;color:var(--ink3);transition:all 0.15s}
+.modal-close:hover{background:var(--bg3);color:var(--ink)}
+.modal-img{width:80px;height:80px;object-fit:contain;margin:0 auto 16px;filter:drop-shadow(0 4px 12px rgba(0,0,0,0.12))}
+.modal-title{font-size:20px;font-weight:800;color:var(--ink);margin-bottom:6px;letter-spacing:-0.4px}
+.modal-sub{font-size:14px;color:var(--ink3);margin-bottom:20px}
+.modal-price-row{display:flex;align-items:center;justify-content:center;gap:8px;background:var(--gold-bg);border:1px solid rgba(181,136,46,0.3);border-radius:var(--radius-sm);padding:14px;margin-bottom:20px}
+.modal-price-row .arrow{font-size:13px;color:var(--ink3)}
+.modal-price-row .before{font-size:14px;color:var(--ink3)}
+.modal-price-row .after{font-size:14px;color:var(--green);font-weight:700}
+.modal-price-row .cost{font-size:17px;font-weight:800;color:var(--gold)}
+.modal-actions{display:flex;gap:10px}
+.modal-actions button{flex:1;padding:12px;border:none;border-radius:var(--radius-sm);font-family:'Cairo',sans-serif;font-size:15px;font-weight:600;cursor:pointer;transition:all 0.15s}
+.btn-confirm{background:var(--blue);color:#fff}
+.btn-confirm:hover{background:var(--blue-hover)}
+.btn-cancel{background:var(--bg2);color:var(--ink);border:1px solid var(--line) !important}
+.btn-cancel:hover{background:var(--bg3)}
+
+/* ── CHAR INFO MODAL ── */
+.char-info-list{text-align:right;margin:16px 0;background:var(--bg2);border-radius:var(--radius-sm);padding:16px}
+.char-info-list li{font-size:13px;color:var(--ink2);line-height:1.9;list-style:none;display:flex;align-items:flex-start;gap:6px}
+.char-info-list li::before{content:'•';color:var(--blue);font-weight:900;margin-top:2px;flex-shrink:0}
+.char-props{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:16px}
+.char-prop-tag{background:linear-gradient(135deg,rgba(108,76,255,0.1),rgba(108,76,255,0.05));border:1px solid rgba(108,76,255,0.2);color:var(--blue);font-size:12px;font-weight:700;border-radius:20px;padding:3px 10px}
+
+/* ── SUCCESS TOAST ── */
+.toast{position:fixed;bottom:30px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--ink);color:#fff;padding:12px 24px;border-radius:30px;font-size:14px;font-weight:600;z-index:500;transition:transform 0.35s cubic-bezier(0.34,1.56,0.64,1);display:flex;align-items:center;gap:8px;white-space:nowrap;box-shadow:var(--shadow-lg)}
+.toast.show{transform:translateX(-50%) translateY(0)}
+.toast i{color:#4ade80}
+
+/* ── LOADING ── */
+.skeleton{background:linear-gradient(90deg,var(--bg2) 25%,var(--bg3) 50%,var(--bg2) 75%);background-size:200% 100%;animation:shimmer 1.4s infinite}
+@keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+
+/* ── STORE PRELOADER ── */
+#store-preloader {
+  position: fixed; inset: 0; z-index: 9999;
+  background: var(--bg);
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 20px;
+  transition: opacity 0.4s ease;
+}
+#store-preloader.hidden { opacity: 0; pointer-events: none; }
+.preloader-ring {
+  width: 90px; height: 90px;
+  position: relative;
+  display: flex; align-items: center; justify-content: center;
+}
+.preloader-ring::before {
+  content: '';
+  position: absolute; inset: 0;
+  border: 3.5px solid var(--line);
+  border-top-color: var(--gold);
+  border-radius: 50%;
+  animation: preloaderSpin 0.85s linear infinite;
+}
+@keyframes preloaderSpin { to { transform: rotate(360deg); } }
+.preloader-icon {
+  font-size: 34px; color: var(--gold);
+  animation: preloaderPulse 1.4s ease-in-out infinite;
+}
+@keyframes preloaderPulse {
+  0%,100% { transform: scale(1); opacity: 0.85; }
+  50% { transform: scale(1.12); opacity: 1; }
+}
+.preloader-text {
+  font-size: 14px; color: var(--ink3); font-weight: 600;
+  letter-spacing: 0.3px;
+}
+
+/* ── DIVIDER ── */
+.store-divider{max-width:960px;margin:0 auto 32px;padding:0 24px}
+.store-divider hr{border:none;border-top:1px solid var(--line2)}
+
+/* ── فيديو الجائزة بملء الشاشة ── */
+.prize-video-overlay {
+  position: fixed; inset: 0; z-index: 99999;
+  background: #000; display: flex; align-items: center; justify-content: center;
+}
+.prize-video-overlay video {
+  width: 100vw; height: 100vh; height: 100dvh; object-fit: contain; background: #000;
+}
