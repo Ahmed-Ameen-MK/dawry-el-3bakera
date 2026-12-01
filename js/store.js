@@ -43,10 +43,10 @@ const TOOL_ITEMS = [EXCLUSION_ITEM, REPLACE_ITEM, FLIP_ITEM];
 
 // ── الجوائز الأربع ──
 const PRIZES = [
-  { key:'p1', name:'المخ الفضي', section:'جوائز الصدارة', desc:'جائزة نادرة تُكلِّل العباقرة الذين يتجاوزون المستوى الفضي.', price:150, img:'/store/p1.png', badge:'نادر', badgeClass:'badge-rare' },
-  { key:'p2', name:'المخ الذهبي', section:'جوائز الصدارة', desc:'لقب ذهبي يُعلِن تفوقك على أغلب المنافسين في الدوري.', price:320, img:'/store/p2.png', badge:'ذهبي', badgeClass:'badge-rare' },
-  { key:'p3', name:'كأس العباقرة', section:'ألقاب أسطورية', desc:'الكأس الأسطورية التي تمنح حاملها مكانة مرموقة في لوحة الصدارة.', price:1500, img:'/store/p3.png', badge:'أسطوري', badgeClass:'badge-legendary' },
-  { key:'p4', name:'إمبراطور العباقرة', section:'ألقاب أسطورية', desc:'اللقب الأعلى. للعباقرة الحقيقيين الذين يسودون الدوري بلا منازع.', price:2000, img:'/store/p4.png', badge:'إمبراطور', badgeClass:'badge-legendary' }
+  { key:'p1', vid:'/store/prize1vid.mp4', name:'المخ الفضي', section:'جوائز الصدارة', desc:'جائزة نادرة تُكلِّل العباقرة الذين يتجاوزون المستوى الفضي.', price:150, img:'/store/p1.png', badge:'نادر', badgeClass:'badge-rare' },
+  { key:'p2', vid:'/store/prize2vid.mp4', name:'المخ الذهبي', section:'جوائز الصدارة', desc:'لقب ذهبي يُعلِن تفوقك على أغلب المنافسين في الدوري.', price:320, img:'/store/p2.png', badge:'ذهبي', badgeClass:'badge-rare' },
+  { key:'p3', vid:'/store/prize3vid.mp4', name:'كأس العباقرة', section:'ألقاب أسطورية', desc:'الكأس الأسطورية التي تمنح حاملها مكانة مرموقة في لوحة الصدارة.', price:1500, img:'/store/p3.png', badge:'أسطوري', badgeClass:'badge-legendary' },
+  { key:'p4', vid:'/store/prize4vid.mp4', name:'إمبراطور العباقرة', section:'ألقاب أسطورية', desc:'اللقب الأعلى. للعباقرة الحقيقيين الذين يسودون الدوري بلا منازع.', price:2000, img:'/store/p4.png', badge:'إمبراطور', badgeClass:'badge-legendary' }
 ];
 
 // ── الشخصيات: ديناميكية من جدول characters ──
@@ -356,6 +356,43 @@ async function confirmPurchase() {
   );
   btn.disabled = false;
   btn.innerHTML = '<i class="fa-solid fa-check"></i> تأكيد الشراء';
+
+  // فيديو الجائزة بعد شراء كأس/جائزة (مرة واحدة)
+  if (!isChar && pendingTypeLocal === 'prize' && item.vid) playPrizeVideo(item.vid);
+}
+
+// ── فيديو الجائزة: ملء الشاشة، خلفية سوداء، تشغيل تلقائي مرة واحدة ──
+function playPrizeVideo(src) {
+  if (!src) return;
+  const old = document.getElementById('prize-video-overlay');
+  if (old) old.remove();
+  const ov = document.createElement('div');
+  ov.id = 'prize-video-overlay';
+  ov.className = 'prize-video-overlay';
+  const v = document.createElement('video');
+  v.src = src;
+  v.autoplay = true;
+  v.loop = false;
+  v.playsInline = true;
+  v.setAttribute('playsinline', '');
+  v.setAttribute('webkit-playsinline', '');
+  v.controls = false;
+  ov.appendChild(v);
+  const close = () => {
+    try { v.pause(); } catch (e) {}
+    ov.remove();
+    document.body.style.overflow = '';
+  };
+  v.addEventListener('ended', close);
+  v.addEventListener('error', close);
+  ov.addEventListener('click', close); // لمسة لإغلاق الفيديو
+  document.body.style.overflow = 'hidden';
+  document.body.appendChild(ov);
+  const p = v.play();
+  if (p && p.catch) {
+    // لو المتصفح منع التشغيل بالصوت، نشغّله بدون صوت
+    p.catch(() => { v.muted = true; v.play().catch(close); });
+  }
 }
 
 function showToast(msg, isError = false) {
