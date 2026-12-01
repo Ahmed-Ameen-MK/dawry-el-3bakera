@@ -11,10 +11,10 @@ async function fetchMyMessages() {
 async function loadMyReplies() {
   const el = document.getElementById('my-replies-list');
   if (!el) return;
-  if (!currentUser) { el.innerHTML = '<div class="msg info">سجّل الدخول لرؤية الرسائل والردود</div>'; return; }
+  if (!currentUser) { el.innerHTML = '<div class="msg info">سجّل الدخول لرؤية رسائلك</div>'; return; }
   el.innerHTML = '<div class="msg info">جاري التحميل...</div>';
   const rows = await fetchMyMessages();
-  if (!rows || !rows.length) { el.innerHTML = '<div class="msg info">لا توجد رسائل سابقة</div>'; return; }
+  if (!rows || !rows.length) { el.innerHTML = '<div class="msg info">لا توجد رسائل</div>'; return; }
   el.innerHTML = rows.map(r => `
     <div class="reply-item">
       <div class="reply-q">${esc(r.content)}</div>

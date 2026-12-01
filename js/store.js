@@ -361,38 +361,47 @@ async function confirmPurchase() {
   if (!isChar && pendingTypeLocal === 'prize' && item.vid) playPrizeVideo(item.vid);
 }
 
-// ── فيديو الجائزة: ملء الشاشة، خلفية سوداء، تشغيل تلقائي مرة واحدة ──
+// ── فيديو الجائزة: إخفاء كل الصفحة → خلفية سوداء → تشغيل الفيديو مرة واحدة → إرجاع كل شيء ──
 function playPrizeVideo(src) {
   if (!src) return;
-  const old = document.getElementById('prize-video-overlay');
-  if (old) old.remove();
-  const ov = document.createElement('div');
-  ov.id = 'prize-video-overlay';
-  ov.className = 'prize-video-overlay';
+  const body = document.body, html = document.documentElement;
+  // 1) إخفاء كل عناصر الـ body (display:none) مع حفظ حالتها
+  const hidden = [];
+  Array.from(body.children).forEach(el => {
+    hidden.push([el, el.style.display]);
+    el.style.setProperty('display', 'none', 'important');
+  });
+  const prev = { bodyBg: body.style.background, htmlBg: html.style.background, ov: body.style.overflow };
+  // 2) body أسود
+  body.style.setProperty('background', '#000', 'important');
+  html.style.setProperty('background', '#000', 'important');
+  body.style.overflow = 'hidden';
+  // 3) الفيديو
   const v = document.createElement('video');
-  v.src = src;
-  v.autoplay = true;
-  v.loop = false;
-  v.playsInline = true;
   v.setAttribute('playsinline', '');
   v.setAttribute('webkit-playsinline', '');
+  v.playsInline = true;
+  v.loop = false;
   v.controls = false;
-  ov.appendChild(v);
-  const close = () => {
+  v.preload = 'auto';
+  v.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;object-fit:contain;background:#000;display:block;opacity:1;visibility:visible;z-index:2147483647';
+  v.src = src;
+  body.appendChild(v);
+  let done = false;
+  const restore = () => {
+    if (done) return; done = true;
     try { v.pause(); } catch (e) {}
-    ov.remove();
-    document.body.style.overflow = '';
+    v.remove();
+    hidden.forEach(([el, d]) => { el.style.display = d; });
+    body.style.background = prev.bodyBg;
+    html.style.background = prev.htmlBg;
+    body.style.overflow = prev.ov;
   };
-  v.addEventListener('ended', close);
-  v.addEventListener('error', close);
-  ov.addEventListener('click', close); // لمسة لإغلاق الفيديو
-  document.body.style.overflow = 'hidden';
-  document.body.appendChild(ov);
-  const p = v.play();
-  if (p && p.catch) {
-    // لو المتصفح منع التشغيل بالصوت، نشغّله بدون صوت
-    p.catch(() => { v.muted = true; v.play().catch(close); });
-  }
+  v.addEventListener('ended', restore);
+  v.addEventListener('error', restore);
+  v.addEventListener('click', restore);
+  const pr = v.play();
+  if (pr && pr.catch) pr.catch(() => { v.muted = true; v.play().catch(restore); });
 }
 
 function showToast(msg, isError = false) {
