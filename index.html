@@ -29,7 +29,14 @@
       <a href="/store" id="nav-store"><i class="fa-solid fa-store"></i> <span>المتجر</span></a>
       <div class="coin-pill" id="nav-coin-pill"><img src="/coin.png" alt="" onerror="this.outerHTML='🪙'"><span id="nav-coin-count">0</span></div>
       <a href="/myaccount" id="nav-profile" style="display:none"><i class="fa-solid fa-user"></i> <span>حسابي</span></a>
+      <button type="button" class="nav-msg-btn" id="nav-msg-btn" onclick="toggleMsgPanel(event)" title="الرسائل والردود" aria-label="الرسائل والردود">
+        <i class="fa-solid fa-message"></i><span class="nav-msg-dot" id="nav-msg-dot"></span>
+      </button>
     </nav>
+    <div class="msg-panel" id="msg-panel">
+      <div class="msg-panel-head"><i class="fa-solid fa-message"></i> رسائلي وردود الإدارة</div>
+      <div id="my-replies-list" class="msg-panel-list"></div>
+    </div>
   </div>
 </header>
 
@@ -449,9 +456,6 @@
       <button class="contact-tab" onclick="switchContactTab('buy')" id="ctab-buy">
         <i class="fa-solid fa-tag"></i> اشترِ الموقع
       </button>
-      <button class="contact-tab" onclick="switchContactTab('replies')" id="ctab-replies">
-        <i class="fa-solid fa-reply"></i> الردود
-      </button>
     </div>
 
     <!-- رسالة -->
@@ -479,12 +483,6 @@
         <i class="fa-solid fa-star"></i> إرسال التقييم
       </button>
       <div id="contact-review-result"></div>
-    </div>
-
-    <!-- ردود الإدارة -->
-    <div class="contact-panel" id="cpanel-replies">
-      <label>ردود الإدارة على رسائلك</label>
-      <div id="my-replies-list" style="max-height:260px;overflow:auto"></div>
     </div>
 
     <!-- شراء الموقع -->
