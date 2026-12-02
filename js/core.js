@@ -18,22 +18,31 @@ let _rtChannels = {};       // { channelKey: { topic, filter, callback, ref } }
 let _rtRef = 1;             // رقم متسلسل للرسائل
 let _rtPingInterval = null; // heartbeat
 
+let _rtEverOpened = false;
 function rtConnect(onReady) {
   if (_rtSocket && _rtSocket.readyState === WebSocket.OPEN) {
     if (onReady) onReady();
     return;
   }
+  // الاتصال قيد الفتح → لا نفتح socket ثانياً؛ كل القنوات المسجّلة تنضم تلقائياً في onopen
+  if (_rtSocket && _rtSocket.readyState === WebSocket.CONNECTING) return;
+
   _rtSocket = new WebSocket(RT_URL);
 
   _rtSocket.onopen = () => {
+    clearInterval(_rtPingInterval);
     // heartbeat كل 25 ثانية
     _rtPingInterval = setInterval(() => {
       if (_rtSocket.readyState === WebSocket.OPEN)
         _rtSocket.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(_rtRef++) }));
     }, 25000);
-    if (onReady) onReady();
-    // أعد تسجيل أي channels كانت موجودة
+    // انضم لكل القنوات المسجّلة (أول مرة أو بعد إعادة الاتصال)
     Object.values(_rtChannels).forEach(ch => _rtJoin(ch));
+    // بعد إعادة الاتصال قد تضيع أحداث → اطلب مزامنة من الصفحة
+    if (_rtEverOpened && typeof window.onRtResync === 'function') {
+      try { window.onRtResync(); } catch (e) {}
+    }
+    _rtEverOpened = true;
   };
 
   _rtSocket.onmessage = (e) => {
@@ -52,8 +61,8 @@ function rtConnect(onReady) {
 
   _rtSocket.onclose = () => {
     clearInterval(_rtPingInterval);
-    // إعادة الاتصال بعد 3 ثوانٍ
-    setTimeout(() => rtConnect(), 3000);
+    // إعادة الاتصال بعد ثانيتين
+    setTimeout(() => rtConnect(), 2000);
   };
   _rtSocket.onerror = () => _rtSocket.close();
 }
@@ -83,7 +92,7 @@ function rtSubscribe(key, filter, callback) {
   if (currentUser && filter === 'id=eq.' + currentUser.id) {
     _myRowCallbacks[key] = callback;
     if (!_myRowJoined) {
-      _myRowJoined = false; // سيُعيَّن true بعد phx_join
+      _myRowJoined = true; // القناة المشتركة تُنشأ مرة واحدة فقط
       const topic = 'realtime:public:system:id=eq.' + currentUser.id;
       const ch = {
         key: '__myrow__',
