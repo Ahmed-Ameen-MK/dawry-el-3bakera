@@ -168,6 +168,9 @@ function startMatch(opp) {
   _matchResultShown = false; // إعادة تعيين لمنع تكرار شاشة النتيجة
   history.pushState(null, '', window.location.href); // لاعتراض زر الرجوع
 
+  // ── تحضير سلسلة الأسئلة (تصفير النقاط والسلسلة ← اختيار من يضع السلسلة ← استلام الطرفين لها) ──
+  _chainPrep = prepareMatchChain(opp);
+
   // ── شاشة البرق قبل بدء المباراة ──
   showMatchIntroScreen(opp, () => {
     _actuallyStartMatch(opp);
@@ -286,8 +289,8 @@ function showMatchIntroScreen(opp, onDone) {
 
       <!-- نص -->
       <div style="flex:1;min-width:0">
-        <div style="font-size:clamp(13px,3vw,15px);font-weight:700;color:#fff;margin-bottom:2px">جاري تحميل بيئة اللعب...</div>
-        <div style="font-size:clamp(10px,2.5vw,12px);color:rgba(255,255,255,0.5)">تبدأ المباراة خلال ثوانٍ</div>
+        <div id="mi-title" style="font-size:clamp(13px,3vw,15px);font-weight:700;color:#fff;margin-bottom:2px">جاري تحميل بيئة اللعب...</div>
+        <div id="mi-sub" style="font-size:clamp(10px,2.5vw,12px);color:rgba(255,255,255,0.5)">تبدأ المباراة خلال ثوانٍ</div>
       </div>
     </div>
   `;
@@ -311,38 +314,20 @@ function showMatchIntroScreen(opp, onDone) {
 
     if (remaining <= 0) {
       clearInterval(tick);
-      // اختفاء ناعم ثم تشغيل المباراة
-      intro.style.animation = 'miExit 0.35s ease forwards';
-      setTimeout(() => { intro.remove(); onDone(); }, 350);
+      const t1 = intro.querySelector('#mi-title');
+      if (t1) t1.textContent = 'جاري تجهيز الأسئلة...';
+      // لا تبدأ المباراة قبل أن يستلم الطرفان السلسلة
+      Promise.resolve(_chainPrep).then(ok => {
+        if (!ok) { intro.remove(); _abortMatchStart('تعذّر تجهيز أسئلة المباراة، حاول مرة أخرى.'); return; }
+        // اختفاء ناعم ثم تشغيل المباراة
+        intro.style.animation = 'miExit 0.35s ease forwards';
+        setTimeout(() => { intro.remove(); onDone(); }, 350);
+      });
     }
   }, 1000);
 }
 
 function _actuallyStartMatch(opp) {
-
-  // ── إعادة ضبط نقاطي إلى 0 عند البداية ──
-  if (currentUser) {
-    sbFetch(`/rest/v1/system?id=eq.${currentUser.id}&select=points`, { method: 'GET' }).then(res => {
-      if (res && res[0] && (res[0].points || 0) !== 0) {
-        sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, {
-          method: 'PATCH',
-          body: JSON.stringify({ points: 0 })
-        });
-      }
-    });
-  }
-
-  // ── تحقق من نقاط الخصم وأعدها لـ 0 إذا لم تكن كذلك ──
-  if (opp && opp.id && opp.id !== 'cpu') {
-    sbFetch(`/rest/v1/system?id=eq.${opp.id}&select=points`, { method: 'GET' }).then(res => {
-      if (res && res[0] && (res[0].points || 0) !== 0) {
-        sbFetch(`/rest/v1/system?id=eq.${opp.id}`, {
-          method: 'PATCH',
-          body: JSON.stringify({ points: 0 })
-        });
-      }
-    });
-  }
 
   document.getElementById('my-name-m').textContent = currentUser.name;
   document.getElementById('my-pts-m').textContent = '0';
@@ -400,50 +385,162 @@ function _actuallyStartMatch(opp) {
   _oppDisconnected = false;
   startFlipListener();
 
-  const iAmSmaller = currentUser.id < opponent.id;
-  if (iAmSmaller) loadNextQuestion();
-  else pollForQuestion();
+  // السلسلة وصلت للطرفين → ابدأ من أول سؤال (الاثنان يريان نفس السؤال)
+  qPos = 0; qSeq = 0; _advancedFrom = -1;
+  showChainQuestion();
 }
 
-async function loadNextQuestion() {
-  const available = QUESTIONS.filter(q => !usedQIds.includes(q.id));
-  if (!available.length) { endMatch('time'); return; }
-  const q = available[Math.floor(Math.random() * available.length)];
-  usedQIds.push(q.id);
+// ==================== سلسلة الأسئلة (QUESTION CHAIN) ====================
+// اللاعب صاحب الـ id الأصغر يختار 50 رقم سؤال ويكتبها في عمود question (مفصولة بفواصل)
+// عند الطرفين دفعة واحدة، ثم يقرأها كل لاعب مرة واحدة ويتنقل محلياً بين الأسئلة بدون اتصال بالجدول.
+const CHAIN_LEN = 50;
+let matchChain = [];        // أرقام الأسئلة (السلسلة)
+let qPos = 0;               // موضع السؤال الحالي داخل السلسلة (يعود للصفر بعد آخر سؤال)
+let qSeq = 0;               // عدّاد الأسئلة المعروضة (للعرض ولمطابقة إجابات الخصم)
+let _advancedFrom = -1;     // يمنع الانتقال مرتين من نفس السؤال
+let _chainPrep = null;
+let _answerResetP = null;
+let _qById = null;
+
+function _getQ(id) {
+  if (!_qById) _qById = new Map(QUESTIONS.map(q => [q.id, q]));
+  return _qById.get(Number(id)) || null;
+}
+function _parseChain(v) {
+  if (v === null || v === undefined) return [];
+  const str = String(v).trim();
+  if (!str || str === '0') return [];
+  return str.split(',').map(n => parseInt(n, 10)).filter(n => n > 0);
+}
+function _buildChain() {
+  const ids = QUESTIONS.map(q => q.id);
+  const n = Math.min(CHAIN_LEN, ids.length);
+  for (let i = 0; i < n; i++) {               // خلط جزئي (Fisher–Yates) لأول n عنصر فقط
+    const j = i + Math.floor(Math.random() * (ids.length - i));
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+  }
+  return ids.slice(0, n);
+}
+const _sleep = ms => new Promise(r => setTimeout(r, ms));
+const _rowOf = r => (Array.isArray(r) && r[0]) ? r[0] : null;
+
+function _setIntroText(t, sub) {
+  const a = document.getElementById('mi-title'); if (a && t) a.textContent = t;
+  const b = document.getElementById('mi-sub');   if (b && sub) b.textContent = sub;
+}
+
+function _isRowClean(row) {
+  return !!row && (row.points || 0) === 0 && _parseChain(row.question).length === 0 && (!row.answer || row.answer === 'none');
+}
+
+// يرجع true عند نجاح التحضير
+async function prepareMatchChain(opp) {
+  matchChain = []; qPos = 0; qSeq = 0; _advancedFrom = -1;
+  const me = currentUser.id, other = opp.id;
+  const iAmHost = me < other;
+  const rowQ = `select=points,question,answer`;
+  try {
+    // 1) تحقق من تصفير النقاط والسلسلة عندي وصفّرها إن لزم
+    _setIntroText('جاري التحقق من النقاط...');
+    let mine = _rowOf(await sbFetch(`/rest/v1/system?id=eq.${me}&${rowQ}`, { method: 'GET' }));
+    if (!_isRowClean(mine)) {
+      await sbFetch(`/rest/v1/system?id=eq.${me}`, {
+        method: 'PATCH', body: JSON.stringify({ points: 0, question: '', answer: 'none' })
+      });
+    }
+    currentUser.points = 0;
+
+    if (iAmHost) {
+      // 2) أنا من يضع السلسلة: انتظر حتى يصبح صف الخصم نظيفاً (نقاط 0 + بلا سلسلة قديمة)
+      _setIntroText('جاري تهيئة المباراة...');
+      let clean = false;
+      for (let i = 0; i < 40 && !clean; i++) {            // حتى ~20 ثانية
+        const theirs = _rowOf(await sbFetch(`/rest/v1/system?id=eq.${other}&${rowQ}`, { method: 'GET' }));
+        clean = _isRowClean(theirs);
+        if (!clean) await _sleep(500);
+      }
+      if (!clean) {                                       // الخصم لم يصفّر → صفّره أنا
+        await sbFetch(`/rest/v1/system?id=eq.${other}`, {
+          method: 'PATCH', body: JSON.stringify({ points: 0, question: '', answer: 'none' })
+        });
+        await _sleep(400);
+      }
+
+      // 3) اختر السلسلة وأرسلها للاثنين دفعة واحدة، وتأكد من وصولها
+      _setIntroText('جاري تجهيز الأسئلة...');
+      const chain = _buildChain();
+      const body = JSON.stringify({ question: chain.join(','), answer: 'none' });
+      let ok = false;
+      for (let attempt = 0; attempt < 4 && !ok; attempt++) {
+        await Promise.all([
+          sbFetch(`/rest/v1/system?id=eq.${me}`,    { method: 'PATCH', body }),
+          sbFetch(`/rest/v1/system?id=eq.${other}`, { method: 'PATCH', body })
+        ]);
+        const [a, b] = await Promise.all([
+          sbFetch(`/rest/v1/system?id=eq.${me}&select=question`,    { method: 'GET' }),
+          sbFetch(`/rest/v1/system?id=eq.${other}&select=question`, { method: 'GET' })
+        ]);
+        const ra = _rowOf(a), rb = _rowOf(b);
+        ok = !!(ra && rb && _parseChain(ra.question).join(',') === chain.join(',') && _parseChain(rb.question).join(',') === chain.join(','));
+        if (!ok) await _sleep(600);
+      }
+      if (!ok) return false;
+      matchChain = chain;
+      return true;
+    }
+
+    // 2') أنا الطرف الآخر: انتظر استلام السلسلة في صفي (حتى ~30 ثانية)
+    _setIntroText('بانتظار تجهيز الأسئلة...');
+    for (let i = 0; i < 60; i++) {
+      const row = _rowOf(await sbFetch(`/rest/v1/system?id=eq.${me}&select=question`, { method: 'GET' }));
+      const chain = row ? _parseChain(row.question) : [];
+      if (chain.length) { matchChain = chain; return true; }
+      await _sleep(500);
+    }
+    return false;
+  } catch (e) {
+    console.error('prepareMatchChain error', e);
+    return false;
+  }
+}
+
+async function _abortMatchStart(msg) {
+  isInMatch = false;
+  alert(msg);
+  try {
+    await sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, {
+      method: 'PATCH', body: JSON.stringify({ match: 'off', question: '', answer: 'none', points: 0 })
+    });
+  } catch (e) {}
+  location.replace('/');
+}
+
+// عرض السؤال الحالي من السلسلة (محلياً، بدون أي طلب لقراءة الأسئلة)
+function showChainQuestion() {
+  if (!matchChain.length) { endMatch('time'); return; }
+  let q = null, tries = 0;
+  while (!q && tries < matchChain.length) {
+    q = _getQ(matchChain[qPos]);
+    if (!q) qPos = (qPos + 1) % matchChain.length;
+    tries++;
+  }
+  if (!q) { endMatch('time'); return; }
+  qSeq++;
   currentQ = q;
   answered = false;
-  await sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, { method: 'PATCH', body: JSON.stringify({ question: Number(q.id), answer: 'none' }) });
-  await sbFetch(`/rest/v1/system?id=eq.${opponent.id}`, { method: 'PATCH', body: JSON.stringify({ question: Number(q.id), answer: 'none' }) });
+  replaceUsedThisQuestion = false;
+  oppAnsweredIdx = null;
   renderQuestion(q);
   startQTimer();
+  // أعد إجابتي إلى none للسؤال الجديد
+  _answerResetP = sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, { method: 'PATCH', body: JSON.stringify({ answer: 'none' }) });
   pollForOpponentAnswer();
-}
-
-function pollForQuestion() {
-  let tries = 0;
-  const lastQ = currentQ ? currentQ.id : 0;
-  const poll = setInterval(async () => {
-    tries++;
-    if (tries > 30) { clearInterval(poll); return; }
-    const me = await sbFetch(`/rest/v1/system?id=eq.${currentUser.id}&select=question,answer`, { method: 'GET' });
-    if (me && me[0] && me[0].question && me[0].question !== 0 && me[0].question !== lastQ && me[0].answer === 'none') {
-      clearInterval(poll);
-      const q = QUESTIONS.find(q => q.id === Number(me[0].question));
-      if (!q) return;
-      usedQIds.push(q.id);
-      currentQ = q;
-      answered = false;
-      renderQuestion(q);
-      startQTimer();
-      pollForOpponentAnswer();
-    }
-  }, 1500);
 }
 
 function renderQuestion(q) {
   exclusionUsedThisQuestion = 0;
   const labels = ['أ', 'ب', 'ج', 'د'];
-  document.getElementById('q-num').textContent = `السؤال ${usedQIds.length}`;
+  document.getElementById('q-num').textContent = `السؤال ${isOfflineMatch ? usedQIds.length : qSeq}`;
   document.getElementById('q-text').textContent = q.q;
   setStatus('', '');
   const grid = document.getElementById('options-grid');
@@ -490,7 +587,7 @@ function startQTimer() {
       if (!answered) {
         answered = true;
         sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, {
-          method: 'PATCH', body: JSON.stringify({ answer: 'timeout' })
+          method: 'PATCH', body: JSON.stringify({ answer: 'timeout@' + qSeq })
         });
       }
       setTimeout(() => nextQuestion(), 2200);
@@ -567,6 +664,7 @@ async function answerQ(idx, btn) {
 
   const correct = idx === currentQ.a;
   btn.classList.add(correct ? 'correct' : 'wrong');
+  try { await _answerResetP; } catch (e) {}   // تأكد أن تصفير الإجابة سبق كتابتها
 
   if (correct) {
     playCorrectSound();
@@ -575,7 +673,7 @@ async function answerQ(idx, btn) {
     if (myPtsEl) { myPtsEl.textContent = myMatchPts; myPtsEl.classList.remove('bump'); void myPtsEl.offsetWidth; myPtsEl.classList.add('bump'); setTimeout(()=>myPtsEl.classList.remove('bump'),300); }
     setStatus('إجابة صحيحة! +10 نقاط ✓', 'good');
     await sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, {
-      method: 'PATCH', body: JSON.stringify({ answer: 'correct', points: (currentUser.points || 0) + 10 })
+      method: 'PATCH', body: JSON.stringify({ answer: 'correct@' + qSeq, points: (currentUser.points || 0) + 10 })
     });
     currentUser.points = (currentUser.points || 0) + 10;
     if (myMatchPts >= 100) { setTimeout(() => endMatch('win'), 1500); return; }
@@ -591,7 +689,7 @@ async function answerQ(idx, btn) {
     const btns = document.querySelectorAll('.option-btn');
     if (btns[currentQ.a]) btns[currentQ.a].classList.add('correct');
     await sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, {
-      method: 'PATCH', body: JSON.stringify({ answer: `wrong:${idx}`, points: Math.max(0, (currentUser.points || 0) - 5) })
+      method: 'PATCH', body: JSON.stringify({ answer: `wrong:${idx}@${qSeq}`, points: Math.max(0, (currentUser.points || 0) - 5) })
     });
     currentUser.points = Math.max(0, (currentUser.points || 0) - 5);
 
@@ -612,16 +710,21 @@ async function answerQ(idx, btn) {
 function pollForOpponentAnswer() {
   let tries = 0;
   oppAnsweredIdx = null;
-  const watchedQ = currentQ ? currentQ.id : 0;
+  const watchedSeq = qSeq;
   const poll = setInterval(async () => {
     tries++;
     if (tries > 60) { clearInterval(poll); return; }
-    if (currentQ && currentQ.id !== watchedQ) { clearInterval(poll); return; }
+    if (qSeq !== watchedSeq) { clearInterval(poll); return; }
     const opp = await sbFetch(`/rest/v1/system?id=eq.${opponent.id}&select=answer,points`, { method: 'GET' });
     if (!opp || !opp[0] || !opp[0].answer || opp[0].answer === 'none') return;
+    if (qSeq !== watchedSeq) { clearInterval(poll); return; }
+    // الإجابة موسومة برقم السؤال: 'correct@3' أو 'wrong:1@3' أو 'timeout@3' — تجاهل أي إجابة لسؤال آخر
+    const fullAns = String(opp[0].answer);
+    const atPos = fullAns.lastIndexOf('@');
+    if (atPos < 0 || Number(fullAns.slice(atPos + 1)) !== watchedSeq) return;
     clearInterval(poll);
 
-    const rawAns = opp[0].answer; // 'correct' أو 'wrong:N' أو 'timeout'
+    const rawAns = fullAns.slice(0, atPos); // 'correct' أو 'wrong:N' أو 'timeout'
     const oppCorrect = rawAns === 'correct';
     const oppTimeout = rawAns === 'timeout';
     const oppChoiceIdx = (!oppCorrect && !oppTimeout) ? parseInt(rawAns.split(':')[1]) : null;
@@ -680,9 +783,11 @@ function disableOptions() {
 
 function nextQuestion() {
   clearInterval(qTimerInterval);
-  const iAmSmaller = currentUser.id < opponent.id;
-  if (iAmSmaller) loadNextQuestion();
-  else pollForQuestion();
+  if (_advancedFrom === qSeq) return;          // لا تنتقل مرتين من نفس السؤال
+  _advancedFrom = qSeq;
+  if (!matchChain.length) return;
+  qPos = (qPos + 1) % matchChain.length;       // بعد آخر سؤال ترجع السلسلة من الأول
+  showChainQuestion();
 }
 
 async function endMatch(reason) {
@@ -736,7 +841,7 @@ async function endMatch(reason) {
   // إعادة ضبط النقاط (points) بعد المباراة + تحديث level + coin
   await sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, {
     method: 'PATCH',
-    body: JSON.stringify({ match: 'off', question: 0, answer: 'none', 'match-message': '', points: 0, level: newLevel, coin: newCoin })
+    body: JSON.stringify({ match: 'off', question: '', answer: 'none', 'match-message': '', points: 0, level: newLevel, coin: newCoin })
   });
   currentUser.points = 0;
   currentUser.level = newLevel;
@@ -753,7 +858,7 @@ async function endMatch(reason) {
     const oppResult = matchResult === 'win' ? 'lose' : matchResult === 'lose' ? 'win' : 'draw';
     await sbFetch(`/rest/v1/system?id=eq.${opponent.id}`, {
       method: 'PATCH',
-      body: JSON.stringify({ match: 'off', question: 0, answer: 'none', 'match-message': '', points: 0, level: oppNewLevel,
+      body: JSON.stringify({ match: 'off', question: '', answer: 'none', 'match-message': '', points: 0, level: oppNewLevel,
         'end-result': oppResult })
     });
   }
@@ -959,7 +1064,7 @@ async function forfeitMatch() {
   // سجّل خسارتي + أبلغ الخصم بالفوز
   await sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, {
     method: 'PATCH',
-    body: JSON.stringify({ match: 'off', question: 0, answer: 'none', 'match-message': '', points: 0, level: newLevel })
+    body: JSON.stringify({ match: 'off', question: '', answer: 'none', 'match-message': '', points: 0, level: newLevel })
   });
   currentUser.points = 0;
   currentUser.level = newLevel;
@@ -972,7 +1077,7 @@ async function forfeitMatch() {
     await sbFetch(`/rest/v1/system?id=eq.${opponent.id}`, {
       method: 'PATCH',
       body: JSON.stringify({
-        match: 'off', question: 0, answer: 'none', 'match-message': '', points: 0,
+        match: 'off', question: '', answer: 'none', 'match-message': '', points: 0,
         level: oppNewLevel, 'end-result': 'win-forfeit'
       })
     });
@@ -1572,7 +1677,8 @@ async function useReplace() {
   }
 
   // اختر سؤالاً جديداً غير مستخدم وغير نفس السؤال الحالي
-  const available = QUESTIONS.filter(q => !usedQIds.includes(q.id) && q.id !== currentQ.id);
+  const inChain = new Set(matchChain);
+  const available = QUESTIONS.filter(q => !inChain.has(q.id) && q.id !== currentQ.id);
   if (!available.length) {
     setStatus('لا يوجد أسئلة بديلة متاحة!', 'bad');
     return;
@@ -1589,9 +1695,11 @@ async function useReplace() {
   storeLocal['replace'] = count - 1;
   localStorage.setItem('genius_store_' + currentUser.id, JSON.stringify(storeLocal));
 
-  // نضيف id السؤال الجديد بدلاً من القديم
-  usedQIds = usedQIds.filter(id => id !== currentQ.id);
-  usedQIds.push(newQ.id);
+  // نستبدل رقم السؤال الحالي فقط داخل السلسلة (نفس الـ index) ونحدّث سلسلتي في الجدول
+  matchChain[qPos] = newQ.id;
+  sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, {
+    method: 'PATCH', body: JSON.stringify({ question: matchChain.join(',') })
+  });
   currentQ = newQ;
   replaceUsedThisQuestion = true;
 
@@ -1606,7 +1714,7 @@ function renderQuestionNoTimerReset(q) {
   // رسم السؤال بدون إعادة ضبط المؤقت
   exclusionUsedThisQuestion = 0;
   const labels = ['أ', 'ب', 'ج', 'د'];
-  document.getElementById('q-num').textContent = `السؤال ${usedQIds.length}`;
+  document.getElementById('q-num').textContent = `السؤال ${isOfflineMatch ? usedQIds.length : qSeq}`;
   document.getElementById('q-text').textContent = q.q;
   setStatus('', '');
   const grid = document.getElementById('options-grid');
@@ -1643,7 +1751,7 @@ function continueQTimer() {
       if (!answered) {
         answered = true;
         sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, {
-          method: 'PATCH', body: JSON.stringify({ answer: 'timeout' })
+          method: 'PATCH', body: JSON.stringify({ answer: 'timeout@' + qSeq })
         });
       }
       setTimeout(() => nextQuestion(), 2200);
