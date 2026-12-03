@@ -9,7 +9,7 @@
 <script src="/js/guard.js"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 <link rel="stylesheet" href="/css/tokens.css">
-<link rel="stylesheet" href="/chess/css/chess.css">
+<link rel="stylesheet" href="/chess/css/chess.css?v=5">
 </head>
 <body>
 
@@ -37,6 +37,7 @@
       <span class="pn-online"><span class="pulse"></span><b id="online-count">0</b> لاعب متصل بالموقع</span>
     </button>
     <a href="/" class="btn ghost">الرئيسية</a>
+    <small class="ver">v5</small>
   </section>
 
   <!-- ═══ البحث ═══ -->
@@ -83,7 +84,7 @@
 
     <div class="status-row">
       <div id="turn-label" class="turn">—</div>
-      <div id="turn-timer" class="timer"><i class="fa-regular fa-clock"></i> <b id="timer-num">20</b></div>
+      <div id="turn-timer" class="timer"><i class="fa-regular fa-clock"></i> <b id="timer-num">60</b></div>
       <div class="actions">
         <button id="btn-draw" class="btn ghost sm"><i class="fa-solid fa-handshake"></i> تعادل</button>
         <button id="btn-resign" class="btn danger sm"><i class="fa-solid fa-flag"></i> استسلام</button>
@@ -92,27 +93,52 @@
 
     <div id="timer-bar" class="timer-bar"><i id="timer-fill"></i></div>
 
-    <form id="chat-form" class="chat-form" autocomplete="off">
+    <div id="chat-form" class="chat-form">
       <input id="chat-input" type="text" maxlength="120" placeholder="اكتب رسالة للخصم…" enterkeyhint="send">
-      <button id="chat-send" type="submit" class="btn primary sm" aria-label="إرسال"><i class="fa-solid fa-paper-plane"></i></button>
-    </form>
+      <button id="chat-send" type="button" class="btn primary sm" aria-label="إرسال"><i class="fa-solid fa-paper-plane"></i></button>
+    </div>
 
     <div class="moves card"><div class="moves-title">النقلات</div><div id="chat-moves" class="moves-list"></div></div>
   </section>
 </main>
 
-<!-- ═══ النتيجة ═══ -->
-<div id="result-overlay" class="overlay hidden">
-  <div class="result-box">
-    <h2 id="res-title">—</h2>
-    <p id="res-reason" class="muted"></p>
-    <p id="res-note" class="muted small hidden"></p>
-    <div id="res-rewards" class="res-rewards">
-      <div><i class="fa-solid fa-trophy"></i><b id="res-level">0</b><small>نقاط</small></div>
-      <div><i class="fa-solid fa-coins"></i><b id="res-coin">0</b><small>عملات</small></div>
+<!-- ═══ النتيجة (نفس شاشة مباراة الأسئلة) ═══ -->
+<div id="result-screen">
+  <div class="rs-header" id="rs-header">
+    <div class="rs-header-bg"><div class="rs-header-burst" id="rs-header-burst"></div></div>
+    <div class="rs-title" id="rs-title">النصر</div>
+    <div class="rs-sub" id="rs-reason"></div>
+  </div>
+  <div class="rs-body">
+    <div class="rs-card">
+      <div class="rs-card-label">العملات</div>
+      <div class="rs-card-value">
+        <img src="/coin.png" alt="" onerror="this.outerHTML='🪙'">
+        <span id="rs-coin-val">0</span>
+        <i id="rs-coin-arr" class="fa-solid fa-arrow-up rs-arr-up"></i>
+      </div>
     </div>
-    <button id="btn-again" class="btn primary"><i class="fa-solid fa-rotate"></i> العب مجدداً</button>
-    <a href="/" class="btn ghost">الرئيسية</a>
+    <div class="rs-card">
+      <div class="rs-card-label">نقاط الصدارة</div>
+      <div class="rs-card-value">
+        <i class="fa-solid fa-ranking-star rs-icon"></i>
+        <span id="rs-level-val">0</span>
+        <i id="rs-level-arr" class="fa-solid fa-arrow-up rs-arr-up"></i>
+      </div>
+    </div>
+    <div class="rs-card">
+      <div class="rs-card-label">ترتيبك في الصدارة</div>
+      <div class="rs-lb-inner" id="rs-lb-content">
+        <div style="text-align:center;padding:14px;font-size:12px;color:rgba(255,255,255,0.4)">جاري التحميل...</div>
+      </div>
+    </div>
+  </div>
+  <div class="rs-footer">
+    <div id="res-note" class="rs-note hidden"></div>
+    <div class="rs-btns">
+      <button id="btn-continue" class="rs-continue-btn"><i class="fa-solid fa-arrow-left"></i> متابعة</button>
+      <button id="btn-again" class="rs-continue-btn alt"><i class="fa-solid fa-rotate"></i> العب مجدداً</button>
+    </div>
   </div>
 </div>
 
@@ -124,7 +150,7 @@
       <li class="w"><i class="fa-solid fa-trophy"></i><div><b>النصر</b><span id="rw-win"></span><small>كش مات، أو استسلام الخصم، أو انقطاعه، أو انتهاء وقته.</small></div></li>
       <li class="d"><i class="fa-solid fa-handshake"></i><div><b>التعادل</b><span id="rw-draw"></span><small>بالاتفاق، أو جمود، أو تكرار الوضع، أو عدم كفاية القطع، أو قاعدة الخمسين نقلة.</small></div></li>
       <li class="l"><i class="fa-solid fa-flag"></i><div><b>الخسارة</b><span id="rw-lose"></span><small>كش مات عليك، أو استسلامك، أو انتهاء وقتك، أو انقطاعك. لا ينزل رصيدك تحت الصفر.</small></div></li>
-      <li class="t"><i class="fa-regular fa-clock"></i><div><b>مهلة الدور: 20 ثانية</b><small>إن لم تلعب نقلتك خلال 20 ثانية يُقطع عنك الاتصال وتخسر المباراة.</small></div></li>
+      <li class="t"><i class="fa-regular fa-clock"></i><div><b>مهلة الدور: 60 ثانية</b><small>إن لم تلعب نقلتك خلال 60 ثانية يُقطع عنك الاتصال وتخسر المباراة.</small></div></li>
       <li class="n"><i class="fa-solid fa-wifi"></i><div><b>الانقطاع</b><small>انقطاع اتصال أي لاعب لأكثر من 7 ثوانٍ ينهي المباراة بخسارته.</small></div></li>
       <li class="n"><i class="fa-solid fa-shuffle"></i><div><b>الألوان</b><small>تُوزَّع عشوائياً. الأبيض يبدأ.</small></div></li>
     </ul>
@@ -136,8 +162,8 @@
 
 <script src="/js/core.js"></script>
 <script src="/chess/js/vendor/chess.js"></script>
-<script src="/chess/js/chess-api.js"></script>
-<script src="/chess/js/chess-board.js"></script>
-<script src="/chess/js/chess-app.js"></script>
+<script src="/chess/js/chess-api.js?v=5"></script>
+<script src="/chess/js/chess-board.js?v=5"></script>
+<script src="/chess/js/chess-app.js?v=5"></script>
 </body>
 </html>
