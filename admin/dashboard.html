@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>لوحة الإدارة — دوري العباقرة</title>
 <meta name="robots" content="noindex,nofollow">
 <link rel="icon" type="image/png" href="/icon.png">
@@ -20,11 +20,12 @@
     <div><b>لوحة الإدارة</b><small id="me-name">—</small></div></div>
   <nav class="side-nav">
     <button class="side-link active" data-sec="accounts"><i class="fa-solid fa-users"></i><span>الحسابات</span></button>
-    <button class="side-link" data-sec="inbox"><i class="fa-solid fa-inbox"></i><span>الرسائل والتقييمات</span><em class="side-badge" id="badge-inbox" hidden>0</em></button>
+    <button class="side-link" data-sec="inbox"><i class="fa-solid fa-inbox"></i><span>الرسائل</span><em class="side-badge" id="badge-inbox" hidden>0</em></button>
+    <button class="side-link" data-sec="news"><i class="fa-solid fa-newspaper"></i><span>الأخبار</span></button>
     <button class="side-link" data-sec="characters"><i class="fa-solid fa-user-graduate"></i><span>الشخصيات</span></button>
   </nav>
   <div class="side-foot">
-    <a href="/" class="side-link"><i class="fa-solid fa-arrow-right-from-bracket"></i><span>خروج للموقع</span></a>
+    <a href="/" class="side-link" title="خروج للموقع"><i class="fa-solid fa-arrow-right-from-bracket"></i><span>خروج للموقع</span></a>
   </div>
 </aside>
 
@@ -52,15 +53,51 @@
 
   <!-- ═════════ الرسائل ═════════ -->
   <section class="panel" id="sec-inbox">
-    <header class="panel-head"><div><h1>الرسائل والتقييمات</h1><p>رسائل المستخدمين، تقييماتهم، عروض شراء الموقع، ومشاركات القنوات.</p></div></header>
+    <header class="panel-head"><div><h1>الرسائل</h1><p>دردشة مع المستخدمين، التقييمات، عروض شراء الموقع، ومشاركات القنوات.</p></div></header>
     <div class="subtabs" id="inbox-tabs">
-      <button class="subtab active" data-t="message"><i class="fa-solid fa-envelope"></i> الرسائل <em id="c-message">0</em></button>
-      <button class="subtab" data-t="review"><i class="fa-solid fa-star"></i> التقييمات <em id="c-review">0</em></button>
-      <button class="subtab" data-t="buy-offer"><i class="fa-solid fa-tag"></i> عروض الشراء <em id="c-buy-offer">0</em></button>
-      <button class="subtab" data-t="shares"><i class="fa-brands fa-youtube"></i> مشاركات القنوات <em id="c-shares">0</em></button>
+      <button class="subtab active" data-t="chats"><i class="fa-solid fa-comments"></i> الدردشات <em id="c-chats">0</em></button>
+      <button class="subtab" data-t="rating"><i class="fa-solid fa-star"></i> التقييمات <em id="c-rating">0</em></button>
+      <button class="subtab" data-t="purchase-offer"><i class="fa-solid fa-tag"></i> عروض الشراء <em id="c-purchase-offer">0</em></button>
+      <button class="subtab" data-t="web-sharing"><i class="fa-brands fa-youtube"></i> مشاركات القنوات <em id="c-web-sharing">0</em></button>
     </div>
+
+    <div class="chat-wrap" id="chat-view">
+      <aside class="chat-side">
+        <div class="search"><i class="fa-solid fa-magnifying-glass"></i><input id="chat-search" placeholder="ابحث عن مستخدم لبدء محادثة..."></div>
+        <div class="chat-list" id="chat-list"><div class="empty small">جاري التحميل...</div></div>
+      </aside>
+      <div class="chat-main idle" id="chat-main">
+        <div class="chat-idle"><i class="fa-regular fa-comments"></i><p>اختر محادثة أو ابحث عن مستخدم لمراسلته</p></div>
+        <div class="chat-head">
+          <button class="chat-back" id="chat-back" type="button" aria-label="رجوع"><i class="fa-solid fa-arrow-right"></i></button>
+          <span class="av" id="chat-head-av"></span>
+          <div><b id="chat-head-name"></b><small id="chat-head-sub"></small></div>
+        </div>
+        <div class="chat-thread" id="chat-thread"></div>
+        <form class="chat-composer" id="chat-composer" autocomplete="off">
+          <textarea id="chat-input" rows="1" placeholder="اكتب رسالتك…"></textarea>
+          <button class="abtn primary" id="chat-send" type="submit" aria-label="إرسال"><i class="fa-solid fa-paper-plane"></i></button>
+        </form>
+      </div>
+    </div>
+
     <div id="review-summary"></div>
-    <div class="list" id="inbox-list"><div class="empty">جاري التحميل...</div></div>
+    <div class="list" id="inbox-list" hidden></div>
+  </section>
+
+  <!-- ═════════ الأخبار ═════════ -->
+  <section class="panel" id="sec-news">
+    <header class="panel-head"><div><h1>الأخبار</h1><p>تظهر في الشريط العلوي للصفحة الرئيسية، من الأحدث للأقدم (<span id="news-count">0</span> خبر).</p></div>
+      <button class="abtn primary" id="new-news"><i class="fa-solid fa-plus"></i> خبر جديد</button></header>
+    <form class="char-form" id="news-form" autocomplete="off" hidden>
+      <h3 id="news-form-title">إضافة خبر</h3>
+      <div class="fgrid"><label class="span2">نص الخبر<textarea id="n-content" rows="3" required placeholder="اكتب الخبر هنا..."></textarea></label></div>
+      <div class="form-actions">
+        <button class="abtn primary" type="submit" id="news-save"><i class="fa-solid fa-floppy-disk"></i> حفظ</button>
+        <button class="abtn ghost" type="button" id="news-cancel">إلغاء</button>
+      </div>
+    </form>
+    <div class="list" id="news-list"><div class="empty">جاري التحميل...</div></div>
   </section>
 
   <!-- ═════════ الشخصيات ═════════ -->
