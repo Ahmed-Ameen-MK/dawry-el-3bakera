@@ -316,7 +316,7 @@ function showMatchIntroScreen(opp, onDone) {
     </style>
 
     <!-- خلفية الصورة -->
-    <div style="position:absolute;inset:0;background:url('/backgrounds/bg1.png') center/cover no-repeat;z-index:0"></div>
+    <div style="position:absolute;inset:0;background:#14112e url('/backgrounds/bg${Math.floor(Math.random() * 10) + 1}.png') center/cover no-repeat;z-index:0"></div>
     <!-- طبقة تعتيم فوق الخلفية -->
     <div style="position:absolute;inset:0;background:rgba(0,0,0,0.52);z-index:1"></div>
 
