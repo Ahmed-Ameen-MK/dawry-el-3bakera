@@ -20,6 +20,11 @@
 </head>
 <body>
 
+<!-- شريط الأخبار (يُملأ من جدول news) -->
+<div class="news-ticker" id="news-ticker" hidden aria-label="الأخبار">
+  <div class="news-track" id="news-track"></div>
+</div>
+
 <header class="topbar">
   <div class="topbar-inner">
     <a class="logo" href="/"><span class="logo-mark"><i class="fa-solid fa-crown"></i></span> دوري العباقرة</a>
@@ -486,7 +491,6 @@
         <span onclick="setStars(4)" data-v="4">★</span>
         <span onclick="setStars(5)" data-v="5">★</span>
       </div>
-      <textarea id="contact-review-text" rows="3" placeholder="أضف تعليقاً على تقييمك (اختياري)..."></textarea>
       <button class="contact-send-btn" onclick="sendContactReview()">
         <i class="fa-solid fa-star"></i> إرسال التقييم
       </button>
