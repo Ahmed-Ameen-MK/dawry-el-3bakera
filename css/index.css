@@ -28,8 +28,10 @@
 @media (max-width: 760px) { .hero-new { grid-template-columns: 1fr; padding-top: 34px; } .hero-orbit { display: none; } }
 
 .reply-item { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; background: #fff; }
-.reply-q { font-size: 13px; color: var(--ink2); }
-.reply-a { margin-top: 8px; padding: 8px 10px; background: var(--blue-light); color: var(--blue); border-radius: 10px; font-size: 13px; font-weight: 600; }
+.reply-q { font-size: 13px; color: var(--ink2); white-space: pre-wrap; word-break: break-word; }
+.reply-item.unread { border-color: var(--blue); background: var(--blue-light); }
+.reply-from { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; color: var(--blue); margin-bottom: 4px; }
+.reply-from small { margin-right: auto; color: var(--ink3); font-weight: 600; }
 .reply-wait { margin-top: 6px; font-size: 12px; color: var(--ink3); }
 
 /* ── زر الرسائل في الشريط العلوي + لوحة الردود ── */
@@ -44,3 +46,14 @@
 .msg-panel.open { display: block; }
 .msg-panel-list { min-height: 260px; max-height: 420px; overflow: auto; padding: 12px; }
 @media (max-width: 640px) { .msg-panel { left: 0; right: 0; margin: 0 auto; } }
+
+/* ── شريط الأخبار العلوي ── */
+.news-ticker { direction: rtl; overflow: hidden; background: var(--ink); color: #fff; height: 38px; display: flex; align-items: center; }
+.news-ticker[hidden] { display: none; }
+.news-track { display: flex; width: max-content; white-space: nowrap; animation: newsflow var(--dur, 30s) linear infinite; will-change: transform; }
+.news-ticker:hover .news-track { animation-play-state: paused; }
+.news-unit { display: flex; align-items: center; flex-shrink: 0; }
+.news-item { font-size: 14px; font-weight: 700; padding: 0 6px; }
+.news-sep { width: 22px; height: 22px; margin: 0 18px; object-fit: contain; flex-shrink: 0; font-size: 16px; color: var(--gold); text-align: center; line-height: 22px; }
+@keyframes newsflow { from { transform: translateX(0) } to { transform: translateX(var(--shift, 50%)) } }
+@media (prefers-reduced-motion: reduce) { .news-track { animation: none; } }
