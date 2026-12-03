@@ -355,13 +355,18 @@ async function submitLegend() {
     return;
   }
   msgEl.innerHTML = '<span style="color:var(--blue)"><i class="fa-solid fa-spinner fa-spin" style="margin-left:4px"></i>جاري الإرسال...</span>';
-  // نحدّث عمود web-sharing في صف المستخدم في جدول system
-  const res = await sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', 'Prefer': 'return=representation' },
-    body: JSON.stringify({ 'web-sharing': channelUrl })
+  // مشاركة القناة تُسجَّل كسجل في جدول contact (type = web-sharing) ليراجعها الأدمن
+  const email = currentUser.email || 'guest';
+  const pending = await sbFetch(`/rest/v1/contact?from=eq.${encodeURIComponent(email)}&type=eq.web-sharing&read=is.null&select=id&limit=1`, { method: 'GET' });
+  if (Array.isArray(pending) && pending.length) {
+    msgEl.innerHTML = '<span style="color:var(--blue)"><i class="fa-solid fa-hourglass-half" style="margin-left:4px"></i>لديك مشاركة قيد المراجعة بالفعل، سنردّ عليك قريباً.</span>';
+    return;
+  }
+  const res = await sbFetch('/rest/v1/contact', {
+    method: 'POST',
+    body: JSON.stringify({ from: email, to: 'admin', type: 'web-sharing', content: channelUrl })
   });
-  if (res !== null && !res?.__error) {
+  if (Array.isArray(res)) {
     msgEl.innerHTML = '<span style="color:var(--green)"><i class="fa-solid fa-circle-check" style="margin-left:4px"></i>تم الإرسال! سيراجع فريقنا مشاركة الموقع في قناتك، ثم ستحصل على هديتك قريباً.</span>';
     setTimeout(() => { document.getElementById('modal-legend').classList.remove('show'); }, 3500);
   } else {
@@ -418,9 +423,8 @@ async function sendContactMessage() {
   const resultEl = document.getElementById('contact-msg-result');
   if (!text) { resultEl.innerHTML = '<div class="msg error">يرجى كتابة رسالتك أولاً</div>'; return; }
   resultEl.innerHTML = '<div class="msg info"><i class="fa-solid fa-spinner fa-spin" style="margin-left:6px"></i> جاري الإرسال...</div>';
-  const sender = currentUser ? currentUser.name : 'زائر';
-  const senderId = currentUser ? String(currentUser.id) : 'guest';
-  const payload = { type: 'message', sender, sender_id: senderId, content: text, created_at: new Date().toISOString() };
+  const from = (currentUser && currentUser.email) || 'guest';
+  const payload = { from, to: 'admin', type: 'message', content: text };
   try {
     const res = await fetch(SB_URL + '/rest/v1/contact', {
       method: 'POST',
@@ -446,13 +450,11 @@ async function sendContactMessage() {
 }
 
 async function sendContactReview() {
-  const text = document.getElementById('contact-review-text').value.trim();
   const resultEl = document.getElementById('contact-review-result');
   if (!selectedStars) { resultEl.innerHTML = '<div class="msg error">يرجى اختيار تقييم بالنجوم أولاً</div>'; return; }
   resultEl.innerHTML = '<div class="msg info"><i class="fa-solid fa-spinner fa-spin" style="margin-left:6px"></i> جاري الإرسال...</div>';
-  const sender = currentUser ? currentUser.name : 'زائر';
-  const senderId = currentUser ? String(currentUser.id) : 'guest';
-  const payload = { type: 'review', sender, sender_id: senderId, stars: selectedStars, content: text || '', created_at: new Date().toISOString() };
+  const from = (currentUser && currentUser.email) || 'guest';
+  const payload = { from, to: 'admin', type: 'rating', content: String(selectedStars) };
   try {
     const res = await fetch(SB_URL + '/rest/v1/contact', {
       method: 'POST',
@@ -466,7 +468,6 @@ async function sendContactReview() {
     });
     if (res.ok) {
       resultEl.innerHTML = '<div class="contact-success"><i class="fa-solid fa-star" style="color:var(--gold);font-size:20px;margin-bottom:6px;display:block"></i>تم إرسال تقييمك! شكراً لك.</div>';
-      document.getElementById('contact-review-text').value = '';
       setStars(0);
     } else {
       const errBody = await res.json().catch(() => ({}));
@@ -485,9 +486,8 @@ async function sendBuyOffer() {
   const resultEl = document.getElementById('contact-buy-result');
   if (!price || isNaN(price) || Number(price) <= 0) { resultEl.innerHTML = '<div class="msg error">يرجى إدخال سعر صحيح</div>'; return; }
   resultEl.innerHTML = '<div class="msg info"><i class="fa-solid fa-spinner fa-spin" style="margin-left:6px"></i> جاري إرسال عرضك...</div>';
-  const sender = currentUser ? currentUser.name : 'زائر';
-  const senderId = currentUser ? String(currentUser.id) : 'guest';
-  const payload = { type: 'buy-offer', sender, sender_id: senderId, content: `${price} ${currency}${note ? ' — ' + note : ''}`, created_at: new Date().toISOString() };
+  const from = (currentUser && currentUser.email) || 'guest';
+  const payload = { from, to: 'admin', type: 'purchase-offer', content: `${price} ${currency}${note ? ' — ' + note : ''}` };
   try {
     const res = await fetch(SB_URL + '/rest/v1/contact', {
       method: 'POST',
