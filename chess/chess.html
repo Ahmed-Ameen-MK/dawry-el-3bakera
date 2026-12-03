@@ -9,13 +9,14 @@
 <script src="/js/guard.js"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 <link rel="stylesheet" href="/css/tokens.css">
-<link rel="stylesheet" href="/chess/css/chess.css?v=5">
+<link rel="stylesheet" href="/chess/css/chess.css?v=6">
 </head>
 <body>
 
 <header class="cx-header">
   <a href="/" class="brand"><i class="fa-solid fa-crown"></i> دوري العباقرة</a>
   <span class="brand-game"><i class="fa-solid fa-chess-knight"></i> شطرنج</span>
+  <button id="btn-settings" class="icon-btn" title="الإعدادات" aria-label="الإعدادات"><i class="fa-solid fa-gear"></i></button>
   <button id="btn-sound" class="icon-btn" title="الصوت"><i class="fa-solid fa-volume-high"></i></button>
 </header>
 
@@ -37,7 +38,7 @@
       <span class="pn-online"><span class="pulse"></span><b id="online-count">0</b> لاعب متصل بالموقع</span>
     </button>
     <a href="/" class="btn ghost">الرئيسية</a>
-    <small class="ver">v5</small>
+    <small class="ver">v6</small>
   </section>
 
   <!-- ═══ البحث ═══ -->
@@ -158,12 +159,33 @@
   </div>
 </div>
 
+<!-- ═══ إعدادات الشطرنج ═══ -->
+<div id="settings-overlay" class="overlay hidden">
+  <div class="rules-box set-box">
+    <h2><i class="fa-solid fa-gear"></i> إعدادات الشطرنج</h2>
+    <div class="set-title">شكل القطع</div>
+    <div id="set-pieces" class="opt-grid"></div>
+    <div class="set-title">لون المربعات</div>
+    <div id="set-boards" class="opt-grid"></div>
+    <div class="set-custom">
+      <label>مربع فاتح <input type="color" id="set-light"></label>
+      <label>مربع غامق <input type="color" id="set-dark"></label>
+    </div>
+    <small class="hint">تُحفظ الإعدادات تلقائياً على جهازك.</small>
+    <div class="set-btns">
+      <button id="set-reset" type="button" class="btn ghost"><i class="fa-solid fa-rotate-left"></i> افتراضي</button>
+      <button id="set-close" type="button" class="btn primary">تم</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast" class="toast"></div>
 
 <script src="/js/core.js"></script>
 <script src="/chess/js/vendor/chess.js"></script>
-<script src="/chess/js/chess-api.js?v=5"></script>
-<script src="/chess/js/chess-board.js?v=5"></script>
-<script src="/chess/js/chess-app.js?v=5"></script>
+<script src="/chess/js/chess-api.js?v=6"></script>
+<script src="/chess/js/chess-settings.js?v=6"></script>
+<script src="/chess/js/chess-board.js?v=6"></script>
+<script src="/chess/js/chess-app.js?v=6"></script>
 </body>
 </html>
