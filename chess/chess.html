@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>الشطرنج — دوري العباقرة</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="/icon.png">
+<script src="/js/guard.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/chess/css/chess.css">
+</head>
+<body>
+
+<header class="cx-header">
+  <a href="/" class="brand"><i class="fa-solid fa-crown"></i> دوري العباقرة</a>
+  <span class="brand-game"><i class="fa-solid fa-chess-knight"></i> شطرنج</span>
+  <button id="btn-sound" class="icon-btn" title="الصوت"><i class="fa-solid fa-volume-high"></i></button>
+</header>
+
+<main class="cx-main">
+
+  <!-- ═══ اللوبي ═══ -->
+  <section id="screen-lobby" class="card lobby">
+    <div class="lobby-icon"><i class="fa-solid fa-chess"></i></div>
+    <h1>شطرنج أونلاين</h1>
+    <p class="muted">العب ضد لاعب حقيقي. الألوان توزَّع عشوائياً.</p>
+    <div class="me-card">
+      <div class="me-name" id="lobby-name">—</div>
+      <div class="me-stats">
+        <span><i class="fa-solid fa-trophy"></i> <b id="lobby-level">0</b> نقطة</span>
+        <span><i class="fa-solid fa-coins"></i> <b id="lobby-coin">0</b> عملة</span>
+      </div>
+    </div>
+    <ul class="rewards">
+      <li class="w"><span>النصر</span><b id="rw-win"></b></li>
+      <li class="d"><span>التعادل</span><b id="rw-draw"></b></li>
+      <li class="l"><span>الخسارة</span><b id="rw-lose"></b></li>
+    </ul>
+    <p class="hint"><i class="fa-solid fa-wifi"></i> انقطاع اتصال أي لاعب لأكثر من 7 ثوانٍ ينهي المباراة بخسارته.</p>
+    <button id="btn-play" class="btn primary big"><i class="fa-solid fa-play"></i> ابحث عن خصم</button>
+    <a href="/" class="btn ghost">الرئيسية</a>
+  </section>
+
+  <!-- ═══ البحث ═══ -->
+  <section id="screen-search" class="card lobby hidden">
+    <div class="spinner"></div>
+    <h2>جاري البحث عن خصم…</h2>
+    <p class="muted">ابقِ هذه الصفحة مفتوحة.</p>
+    <button id="btn-cancel" class="btn ghost">إلغاء</button>
+  </section>
+
+  <!-- ═══ المباراة ═══ -->
+  <section id="screen-game" class="game hidden">
+    <div id="opp-banner" class="banner warn hidden"></div>
+    <div id="net-banner" class="banner bad hidden"></div>
+    <div id="draw-banner" class="banner info hidden">
+      الخصم يعرض التعادل
+      <button id="draw-accept" class="mini ok">قبول</button>
+      <button id="draw-decline" class="mini no">رفض</button>
+    </div>
+
+    <div class="player-bar" id="opp-bar">
+      <span class="dot-color" id="opp-color"></span>
+      <div class="pname"><span id="opp-name">الخصم</span><span id="opp-dot" class="live ok"></span></div>
+      <div class="capt" id="opp-capt"></div>
+    </div>
+
+    <div class="board-wrap">
+      <div id="board" class="board" dir="ltr"></div>
+      <div id="promo" class="promo hidden"><div class="promo-box"><span>اختر القطعة</span><div id="promo-opts"></div></div></div>
+    </div>
+
+    <div class="player-bar" id="me-bar">
+      <span class="dot-color" id="me-color"></span>
+      <div class="pname"><span id="me-name">أنا</span><span id="me-dot" class="live ok"></span><small id="ping"></small></div>
+      <div class="capt" id="me-capt"></div>
+    </div>
+
+    <div class="status-row">
+      <div id="turn-label" class="turn">—</div>
+      <div class="actions">
+        <button id="btn-draw" class="btn ghost sm"><i class="fa-solid fa-handshake"></i> تعادل</button>
+        <button id="btn-resign" class="btn danger sm"><i class="fa-solid fa-flag"></i> استسلام</button>
+      </div>
+    </div>
+
+    <div class="moves card"><div class="moves-title">النقلات</div><div id="chat-moves" class="moves-list"></div></div>
+  </section>
+</main>
+
+<!-- ═══ النتيجة ═══ -->
+<div id="result-overlay" class="overlay hidden">
+  <div class="result-box">
+    <h2 id="res-title">—</h2>
+    <p id="res-reason" class="muted"></p>
+    <div id="res-rewards" class="res-rewards">
+      <div><i class="fa-solid fa-trophy"></i><b id="res-level">0</b><small>نقاط</small></div>
+      <div><i class="fa-solid fa-coins"></i><b id="res-coin">0</b><small>عملات</small></div>
+    </div>
+    <button id="btn-again" class="btn primary"><i class="fa-solid fa-rotate"></i> العب مجدداً</button>
+    <a href="/" class="btn ghost">الرئيسية</a>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script src="/js/core.js"></script>
+<script src="/chess/js/vendor/chess.js"></script>
+<script src="/chess/js/chess-api.js"></script>
+<script src="/chess/js/chess-board.js"></script>
+<script src="/chess/js/chess-app.js"></script>
+</body>
+</html>
