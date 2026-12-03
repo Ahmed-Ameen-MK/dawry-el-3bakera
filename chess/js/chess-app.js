@@ -62,6 +62,7 @@
     $('btn-again').onclick = () => { if ($('btn-again').disabled) return; closeResult(); resetState(); refreshStats(); startSearch(); };
     $('btn-sound').onclick = (e) => { S.sound = !S.sound; e.currentTarget.innerHTML = S.sound ? '<i class="fa-solid fa-volume-high"></i>' : '<i class="fa-solid fa-volume-xmark"></i>'; };
     window.addEventListener('beforeunload', (e) => { if (S.started && !S.ended) { e.preventDefault(); e.returnValue = ''; } });
+    CxSettings.init(() => { if (S.game && S.started) render(); });   // إعادة رسم فورية عند تغيير الإعدادات
     setInterval(uiTick, 250);
     show('screen-lobby');
     // لو لدي مباراة جارية (إعادة تحميل الصفحة) → استأنفها تلقائياً
@@ -213,7 +214,7 @@
     const cap = { w: [], b: [] };
     g.history({ verbose: true }).forEach(m => { if (m.captured) cap[m.color].push(m.captured); });
     const order = 'qrbnp', val = { q: 9, r: 5, b: 3, n: 3, p: 1 };
-    const fmt = (arr, color) => arr.sort((a, b) => order.indexOf(a) - order.indexOf(b)).map(t => `<span class="cp ${color}">${CxBoard.glyph(t)}</span>`).join('');
+    const fmt = (arr, color) => arr.sort((a, b) => order.indexOf(a) - order.indexOf(b)).map(t => `<span class="cp ${color}">${CxBoard.glyph(t, color)}</span>`).join('');
     const mine = cap[S.myColor], theirs = cap[S.myColor === 'w' ? 'b' : 'w'];
     const diff = mine.reduce((s, t) => s + val[t], 0) - theirs.reduce((s, t) => s + val[t], 0);
     $('me-capt').innerHTML = fmt(mine.slice(), S.myColor === 'w' ? 'b' : 'w') + (diff > 0 ? `<em>+${diff}</em>` : '');
@@ -246,7 +247,7 @@
     const box = $('promo-opts'); box.innerHTML = '';
     ['q', 'r', 'b', 'n'].forEach(t => {
       const b = document.createElement('button');
-      b.className = 'pc ' + (S.myColor === 'w' ? 'white' : 'black'); b.textContent = CxBoard.glyph(t);
+      b.className = 'pc ' + (S.myColor === 'w' ? 'white' : 'black'); b.textContent = CxBoard.glyph(t, S.myColor);
       b.onclick = () => { $('promo').classList.add('hidden'); doMove({ from, to, promotion: t }); };
       box.appendChild(b);
     });

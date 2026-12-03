@@ -42,11 +42,11 @@ const CxBoard = (() => {
         if (p) {
           if (!pc) { pc = document.createElement('span'); d.appendChild(pc); }
           pc.className = 'pc ' + (p.color === 'w' ? 'white' : 'black');
-          pc.textContent = GLYPH[p.type] + VS;
+          pc.textContent = CxSettings.glyph(p.type, p.color);
         } else if (pc) pc.remove();
       });
     },
-    glyph(type) { return GLYPH[type] + VS; }
+    glyph(type, color) { return CxSettings.glyph(type, color); }
   };
 
   function findKing(b, color) {
