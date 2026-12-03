@@ -23,23 +23,19 @@
 
   <!-- ═══ اللوبي ═══ -->
   <section id="screen-lobby" class="card lobby">
-    <div class="lobby-icon"><i class="fa-solid fa-chess"></i></div>
-    <h1>شطرنج أونلاين</h1>
-    <p class="muted">العب ضد لاعب حقيقي. الألوان توزَّع عشوائياً.</p>
-    <div class="me-card">
+    <div class="profile">
+      <div class="avatar" id="lobby-avatar"></div>
       <div class="me-name" id="lobby-name">—</div>
       <div class="me-stats">
-        <span><i class="fa-solid fa-trophy"></i> <b id="lobby-level">0</b> نقطة</span>
-        <span><i class="fa-solid fa-coins"></i> <b id="lobby-coin">0</b> عملة</span>
+        <span class="chip pts"><i class="fa-solid fa-ranking-star"></i> <b id="lobby-level">0</b> <small>نقطة صدارة</small></span>
+        <span class="chip coin"><i class="fa-solid fa-coins"></i> <b id="lobby-coin">0</b> <small>كوين</small></span>
       </div>
     </div>
-    <ul class="rewards">
-      <li class="w"><span>النصر</span><b id="rw-win"></b></li>
-      <li class="d"><span>التعادل</span><b id="rw-draw"></b></li>
-      <li class="l"><span>الخسارة</span><b id="rw-lose"></b></li>
-    </ul>
-    <p class="hint"><i class="fa-solid fa-wifi"></i> انقطاع اتصال أي لاعب لأكثر من 7 ثوانٍ ينهي المباراة بخسارته.</p>
-    <button id="btn-play" class="btn primary big"><i class="fa-solid fa-play"></i> ابحث عن خصم</button>
+    <button id="btn-rules" class="btn ghost"><i class="fa-solid fa-book-open"></i> القواعد</button>
+    <button id="btn-play" class="btn primary big play-now">
+      <span class="pn-top"><i class="fa-solid fa-play"></i> العب الآن</span>
+      <span class="pn-online"><span class="pulse"></span><b id="online-count">0</b> لاعب متصل بالموقع</span>
+    </button>
     <a href="/" class="btn ghost">الرئيسية</a>
   </section>
 
@@ -55,10 +51,17 @@
   <section id="screen-game" class="game hidden">
     <div id="opp-banner" class="banner warn hidden"></div>
     <div id="net-banner" class="banner bad hidden"></div>
-    <div id="draw-banner" class="banner info hidden">
-      الخصم يعرض التعادل
-      <button id="draw-accept" class="mini ok">قبول</button>
-      <button id="draw-decline" class="mini no">رفض</button>
+    <div id="notice-zone">
+      <div id="draw-banner" class="banner info hidden">
+        الخصم يعرض التعادل
+        <button id="draw-accept" class="mini ok">قبول</button>
+        <button id="draw-decline" class="mini no">رفض</button>
+      </div>
+      <div id="msg-banner" class="banner msg hidden">
+        <i class="fa-solid fa-comment-dots"></i>
+        <span class="msg-body"><b id="msg-from"></b><span id="msg-text"></span></span>
+        <button id="msg-close" class="mini x" aria-label="إخفاء">✕</button>
+      </div>
     </div>
 
     <div class="player-bar" id="opp-bar">
@@ -80,11 +83,19 @@
 
     <div class="status-row">
       <div id="turn-label" class="turn">—</div>
+      <div id="turn-timer" class="timer"><i class="fa-regular fa-clock"></i> <b id="timer-num">20</b></div>
       <div class="actions">
         <button id="btn-draw" class="btn ghost sm"><i class="fa-solid fa-handshake"></i> تعادل</button>
         <button id="btn-resign" class="btn danger sm"><i class="fa-solid fa-flag"></i> استسلام</button>
       </div>
     </div>
+
+    <div id="timer-bar" class="timer-bar"><i id="timer-fill"></i></div>
+
+    <form id="chat-form" class="chat-form" autocomplete="off">
+      <input id="chat-input" type="text" maxlength="120" placeholder="اكتب رسالة للخصم…" enterkeyhint="send">
+      <button id="chat-send" type="submit" class="btn primary sm" aria-label="إرسال"><i class="fa-solid fa-paper-plane"></i></button>
+    </form>
 
     <div class="moves card"><div class="moves-title">النقلات</div><div id="chat-moves" class="moves-list"></div></div>
   </section>
@@ -95,12 +106,29 @@
   <div class="result-box">
     <h2 id="res-title">—</h2>
     <p id="res-reason" class="muted"></p>
+    <p id="res-note" class="muted small hidden"></p>
     <div id="res-rewards" class="res-rewards">
       <div><i class="fa-solid fa-trophy"></i><b id="res-level">0</b><small>نقاط</small></div>
       <div><i class="fa-solid fa-coins"></i><b id="res-coin">0</b><small>عملات</small></div>
     </div>
     <button id="btn-again" class="btn primary"><i class="fa-solid fa-rotate"></i> العب مجدداً</button>
     <a href="/" class="btn ghost">الرئيسية</a>
+  </div>
+</div>
+
+<!-- ═══ القواعد ═══ -->
+<div id="rules-overlay" class="overlay hidden">
+  <div class="rules-box">
+    <h2><i class="fa-solid fa-book-open"></i> قواعد الشطرنج</h2>
+    <ul class="rules">
+      <li class="w"><i class="fa-solid fa-trophy"></i><div><b>النصر</b><span id="rw-win"></span><small>كش مات، أو استسلام الخصم، أو انقطاعه، أو انتهاء وقته.</small></div></li>
+      <li class="d"><i class="fa-solid fa-handshake"></i><div><b>التعادل</b><span id="rw-draw"></span><small>بالاتفاق، أو جمود، أو تكرار الوضع، أو عدم كفاية القطع، أو قاعدة الخمسين نقلة.</small></div></li>
+      <li class="l"><i class="fa-solid fa-flag"></i><div><b>الخسارة</b><span id="rw-lose"></span><small>كش مات عليك، أو استسلامك، أو انتهاء وقتك، أو انقطاعك. لا ينزل رصيدك تحت الصفر.</small></div></li>
+      <li class="t"><i class="fa-regular fa-clock"></i><div><b>مهلة الدور: 20 ثانية</b><small>إن لم تلعب نقلتك خلال 20 ثانية يُقطع عنك الاتصال وتخسر المباراة.</small></div></li>
+      <li class="n"><i class="fa-solid fa-wifi"></i><div><b>الانقطاع</b><small>انقطاع اتصال أي لاعب لأكثر من 7 ثوانٍ ينهي المباراة بخسارته.</small></div></li>
+      <li class="n"><i class="fa-solid fa-shuffle"></i><div><b>الألوان</b><small>تُوزَّع عشوائياً. الأبيض يبدأ.</small></div></li>
+    </ul>
+    <button id="rules-close" class="btn primary">فهمت</button>
   </div>
 </div>
 
