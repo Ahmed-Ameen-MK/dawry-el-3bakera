@@ -1,6 +1,7 @@
 /* ══ chess-api.js — اتصال Supabase للشطرنج ══
    • RPC: البحث عن خصم، نقلة، استسلام، تعادل، نبضة
    • Realtime على صف المباراة في جدول chess (النقلات تصل لحظياً)
+   • مهلة الدور 60 ث: عدّاد يعتمد على ساعة السيرفر (chess_now) + رسائل chess_say
    • نبضة كل ثانية (chess_beat) لكشف الانقطاع — وهي ترجع الصف أيضاً كنسخة احتياطية لو تعطل الـ Realtime
    يعتمد على /js/core.js (SB_URL, RT_URL, sbFetch) */
 const CxApi = (() => {
@@ -8,6 +9,7 @@ const CxApi = (() => {
   let onRow = () => {}, onNet = () => {};
   let ws = null, wsPing = null, reconnectTimer = null, wsRef = 1, wantWs = false;
   let beatWorker = null, beatTimer = null, beatBusy = false, fails = 0;
+  let srvOff = 0, clockOk = false;                                   // فرق ساعة السيرفر عن ساعة الجهاز (ms)
 
   async function rpc(fn, args, retries = 1) {
     const r = await sbFetch('/rest/v1/rpc/' + fn, { method: 'POST', body: JSON.stringify(args) }, retries);
@@ -77,6 +79,20 @@ const CxApi = (() => {
     clearInterval(beatTimer); beatTimer = null;
   }
 
+  // يحوّل طابع PostgREST إلى ms (يتعامل مع الميكروثواني وغياب المنطقة الزمنية)
+  function parseTs(t) {
+    if (!t) return NaN;
+    t = String(t).replace(' ', 'T').replace(/(\.\d{3})\d+/, '$1');
+    if (!/(Z|[+-]\d\d(:?\d\d)?)$/.test(t)) t += 'Z';
+    return Date.parse(t);
+  }
+  async function syncClock() {
+    const t0 = Date.now();
+    const r = await rpc('chess_now', {}, 1);
+    const t1 = Date.now();
+    if (r.ok && typeof r.row === 'string') { const s = parseTs(r.row); if (!isNaN(s)) { srvOff = s - (t0 + t1) / 2; clockOk = true; } }
+  }
+
   return {
     init(userId, rowHandler, netHandler) { myId = Number(userId); onRow = rowHandler; onNet = netHandler; },
     findOrCreate(name) { return rpc('chess_find_or_create', { p_player: myId, p_name: name }); },
@@ -85,9 +101,17 @@ const CxApi = (() => {
       return rpc('chess_move', { p_game: gameId, p_player: myId, p_from: m.from, p_to: m.to,
         p_promotion: m.promotion || null, p_san: m.san, p_fen: fen, p_over: over || null });
     },
+    say(text) { return rpc('chess_say', { p_game: gameId, p_player: myId, p_text: text }); },
+    async fetchRow(id) {
+      const r = await sbFetch('/rest/v1/chess?id=eq.' + (id || gameId) + '&select=*', { method: 'GET' }, 1);
+      return Array.isArray(r) && r[0] ? r[0] : null;
+    },
+    parseTs,
+    serverNow: () => Date.now() + srvOff,
+    clockReady: () => clockOk,
     resign() { return rpc('chess_resign', { p_game: gameId, p_player: myId }); },
     draw(action) { return rpc('chess_draw', { p_game: gameId, p_player: myId, p_action: action }); },
-    attach(id) { gameId = id; wantWs = true; wsConnect(); join(); startBeat(); },
+    attach(id) { gameId = id; clockOk = false; wantWs = true; wsConnect(); join(); startBeat(); syncClock(); },
     detach() { stopBeat(); wantWs = false; gameId = null; clearTimeout(reconnectTimer); clearInterval(wsPing); if (ws) { try { ws.close(); } catch (e) {} ws = null; } },
     beatNow: beatOnce,
     gameId: () => gameId
