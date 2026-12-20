@@ -35,6 +35,7 @@ export default async function handler(req, res) {
   let rank = null;
   let awards = [];
   let error = '';
+  let inMatch = false;
 
   if (!slug) {
     error = 'رابط غير صحيح';
@@ -45,7 +46,7 @@ export default async function handler(req, res) {
 
       // البحث بالاسم (case-insensitive)
       const userRes = await fetch(
-        `${SB_URL}/rest/v1/system?name=ilike.${encodeURIComponent(nameFromSlug)}&select=id,name,email,points,level,coin,country,like,dislike,time,time-in-web`,
+        `${SB_URL}/rest/v1/system?name=ilike.${encodeURIComponent(nameFromSlug)}&select=id,name,email,points,level,coin,country,like,dislike,avatar_url,time-in-web`,
         { headers: SB_HEADERS }
       );
       const userData = await userRes.json();
@@ -72,6 +73,9 @@ export default async function handler(req, res) {
           const row = storeData[0];
           awards = STORE_ITEMS.filter(item => row[item.key] == 1);
         }
+
+        // هل اللاعب في مباراة الآن؟ ← من جدولي matches و chess (status = active)
+        inMatch = await isPlayerInMatch(user.id);
       } else {
         error = 'لم يُعثر على هذا الحساب';
       }
@@ -88,10 +92,9 @@ export default async function handler(req, res) {
   const likes   = parseInt(user?.like    ?? 0);
   const dislikes= parseInt(user?.dislike ?? 0);
   const country = escHtml(user?.country ?? '');
-  const avatar  = '';
+  const avatar  = user?.avatar_url ? escHtml(String(user.avatar_url).trim()) : '';
   const initial = name.slice(0, 1);
   const userId  = user?.id ?? '';
-  const userTime    = user?.time ?? null;
   const userTimeWeb = user?.['time-in-web'] ?? null;
   // إعادة بناء الرابط من الاسم الفعلي (وليس من slug المُدخل)
   const slugSafe = user?.name ? escHtml(user.name.trim().replace(/\s+/g, '-')) : escHtml(slug ?? '');
@@ -107,8 +110,26 @@ export default async function handler(req, res) {
     user, rank, error,
     name, email, level, coin, country, avatar, initial,
     rankColor, slugSafe, awards, userId, likes, dislikes,
-    userTime, userTimeWeb,
+    inMatch, userTimeWeb,
   }));
+}
+
+// ── هل اللاعب داخل مباراة جارية؟ (جدول matches + جدول chess) ──
+async function isPlayerInMatch(uid) {
+  const id = encodeURIComponent(uid);
+  const check = async (url) => {
+    try {
+      const r = await fetch(url, { headers: SB_HEADERS });
+      if (!r.ok) return false;
+      const d = await r.json();
+      return Array.isArray(d) && d.length > 0;
+    } catch (e) { return false; }
+  };
+  const [inMatches, inChess] = await Promise.all([
+    check(`${SB_URL}/rest/v1/matches?status=eq.active&or=(p1_id.eq.${id},p2_id.eq.${id})&select=id&limit=1`),
+    check(`${SB_URL}/rest/v1/chess?status=eq.active&or=(white_id.eq.${id},black_id.eq.${id})&select=id&limit=1`),
+  ]);
+  return inMatches || inChess;
 }
 
 // ── معالجة الإجراءات (POST) ────────────────────────────────────
@@ -225,7 +246,7 @@ async function handleAction(req, res, slug) {
 }
 
 // ── HTML Template ──────────────────────────────────────────────
-function renderHTML({ user, rank, error, name, email, level, coin, country, avatar, initial, rankColor, slugSafe, awards, userId, likes, dislikes, userTime, userTimeWeb }) {
+function renderHTML({ user, rank, error, name, email, level, coin, country, avatar, initial, rankColor, slugSafe, awards, userId, likes, dislikes, inMatch, userTimeWeb }) {
   const title = user
     ? `${name} | دوري العباقرة`
     : 'حساب غير موجود | دوري العباقرة';
@@ -386,7 +407,7 @@ header{border-bottom:1px solid var(--line);padding:0 24px;background:rgba(255,25
 </header>
 
 <div class="page-wrap">
-${user ? renderProfile({ name, email, level, coin, country, avatar, initial, rank, rankColor, slugSafe, awards, userId, likes, dislikes, userTime, userTimeWeb }) : renderError(error)}
+${user ? renderProfile({ name, email, level, coin, country, avatar, initial, rank, rankColor, slugSafe, awards, userId, likes, dislikes, inMatch, userTimeWeb }) : renderError(error)}
 </div>
 
 <script>
@@ -523,22 +544,20 @@ document.addEventListener('DOMContentLoaded', initVotes);
 </html>`;
 }
 
-function renderProfile({ name, email, level, coin, country, avatar, initial, rank, slugSafe, awards, userId, likes, dislikes, userTime, userTimeWeb }) {
+function renderProfile({ name, email, level, coin, country, avatar, initial, rank, slugSafe, awards, userId, likes, dislikes, inMatch, userTimeWeb }) {
   const lvl = parseInt(level).toLocaleString('ar-EG');
   const coinFmt = parseInt(coin).toLocaleString('ar-EG');
 
   // ── حساب الحالة (server-side بتوقيت الإنشاء) ──
-  const MATCH_THRESHOLD = 8;   // ثواني
   const ONLINE_THRESHOLD = 12; // ثواني
 
   const nowSecs = Math.floor(Date.now() / 1000);
-  const timeSecs  = userTime ? Number(userTime) : 0;
   const webSecs   = userTimeWeb ? Math.floor(new Date(userTimeWeb).getTime() / 1000) : 0;
 
   let statusDot = '';
   let statusBar = '';
 
-  const isInMatch = timeSecs  && (nowSecs - timeSecs)  <= MATCH_THRESHOLD;
+  const isInMatch = !!inMatch;  // من جدولي matches و chess
   const isOnline  = webSecs   && (nowSecs - webSecs)   <= ONLINE_THRESHOLD;
 
   // النقطة
@@ -549,7 +568,7 @@ function renderProfile({ name, email, level, coin, country, avatar, initial, ran
   }
 
   // شريط الحالة مع التاريخ الكامل
-  const lastActiveSecs = isInMatch ? timeSecs : (webSecs || 0);
+  const lastActiveSecs = webSecs || 0;
   if (isInMatch) {
     statusBar = `
       <div class="last-seen-bar">
@@ -638,7 +657,8 @@ function renderProfile({ name, email, level, coin, country, avatar, initial, ran
       <div class="sidebar-card">
         <div class="avatar-wrap">
           ${avatar
-            ? `<img class="avatar" src="${avatar}" alt="${name}">`
+            ? `<img class="avatar" src="${avatar}" alt="${name}" referrerpolicy="no-referrer" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+               <div class="avatar-initial" style="display:none">${initial}</div>`
             : `<div class="avatar-initial">${initial}</div>`
           }
           ${rank ? `<div class="rank-badge">${rank === 1 ? '👑' : ''}#${rank}</div>` : ''}
