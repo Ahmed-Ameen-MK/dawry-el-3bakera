@@ -35,12 +35,16 @@ function getStatusDot(u) {
 }
 
 async function loadLeaderboard() {
-  const [data, live] = await Promise.all([
+  const [data, live, liveChess, liveXo] = await Promise.all([
     sbFetch('/rest/v1/system?select=id,name,country,level,avatar_url,time-in-web,status&order=level.desc&limit=100'),
-    sbFetch('/rest/v1/matches?status=eq.active&select=p1_id,p2_id')
+    sbFetch('/rest/v1/matches?status=eq.active&select=p1_id,p2_id'),
+    sbFetch('/rest/v1/chess?status=eq.active&select=white_id,black_id'),
+    sbFetch('/rest/v1/xo?status=eq.active&select=p1_id,p2_id')
   ]);
   inMatchIds = new Set();
   if (Array.isArray(live)) live.forEach(m => { inMatchIds.add(Number(m.p1_id)); inMatchIds.add(Number(m.p2_id)); });
+  if (Array.isArray(liveChess)) liveChess.forEach(m => { inMatchIds.add(Number(m.white_id)); inMatchIds.add(Number(m.black_id)); });
+  if (Array.isArray(liveXo)) liveXo.forEach(m => { inMatchIds.add(Number(m.p1_id)); inMatchIds.add(Number(m.p2_id)); });
   const el = document.getElementById('lb-list');
   if (!data || data.length === 0) {
     el.innerHTML = '<div style="text-align:center;color:var(--ink3);padding:40px">لا يوجد لاعبون بعد</div>';
