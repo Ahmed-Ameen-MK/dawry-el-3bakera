@@ -14,14 +14,13 @@ let lbAllData = [];
 
 // الحد الزمني: إذا كان آخر تحديث قبل أكثر من X ثانية → غير متصل
 const ONLINE_THRESHOLD_SECS  = 12;  // time-in-web: كل 5 ث، نعطي هامش 12 ث
-const MATCH_THRESHOLD_SECS   = 8;   // time: كل ثانية، نعطي هامش 8 ث
+let inMatchIds = new Set();          // لاعبون في مباراة جارية الآن (من جدول matches)
 
 function getStatusDot(u) {
   const nowSecs = Math.floor(Date.now() / 1000);
 
-  // time (unix seconds) — في مباراة
-  const timeSecs = u.time ? Number(u.time) : 0;
-  if (timeSecs && (nowSecs - timeSecs) <= MATCH_THRESHOLD_SECS) {
+  // في مباراة جارية (جدول matches)
+  if (inMatchIds.has(Number(u.id))) {
     return '<span class="status-dot in-match" title="في مباراة الآن"></span>';
   }
 
@@ -36,7 +35,12 @@ function getStatusDot(u) {
 }
 
 async function loadLeaderboard() {
-  const data = await sbFetch('/rest/v1/system?select=name,country,level,avatar_url,time,time-in-web,status&order=level.desc&limit=100');
+  const [data, live] = await Promise.all([
+    sbFetch('/rest/v1/system?select=id,name,country,level,avatar_url,time-in-web,status&order=level.desc&limit=100'),
+    sbFetch('/rest/v1/matches?status=eq.active&select=p1_id,p2_id')
+  ]);
+  inMatchIds = new Set();
+  if (Array.isArray(live)) live.forEach(m => { inMatchIds.add(Number(m.p1_id)); inMatchIds.add(Number(m.p2_id)); });
   const el = document.getElementById('lb-list');
   if (!data || data.length === 0) {
     el.innerHTML = '<div style="text-align:center;color:var(--ink3);padding:40px">لا يوجد لاعبون بعد</div>';

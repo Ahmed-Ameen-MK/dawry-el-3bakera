@@ -156,37 +156,257 @@ async function endOfflineMatch(reason) {
 }
 
 
-// ==================== MATCH ====================
+// ==================== MATCH (Realtime على جدول matches) ====================
+// الحقيقة كلها في صف المباراة: السؤال الحالي، النقاط، الإجابات، موعد السؤال التالي، النتيجة.
+// العميل يرسم ما في الصف فقط، والعدّادات تُحسب من ساعة السيرفر (MxApi.serverNow) فيراها اللاعبان متطابقة.
+let _mxRow0 = null;          // الصف الذي جاء من صفحة البحث/الاستئناف
+let _mx = null;              // أحدث صف وصل
+let _mxRank = -1;
+let _myIs = 1;               // أنا p1 أم p2
+let _mxIntroOver = false, _mxStarted = false, _mxIntroOverAt = 0, _mxAttachAt = 0;
+let _chainAsked = false, _finishing = false, _sockOpen = true;
+let _lastMsgN = 0, _lastFxN = 0, _oppSeenSeq = 0, _closedSeq = 0;
+let _oppLastHb = 0, _oppMs = 0, _goneTries = 0, _goneAt = 0;
+let _tickBusy = false, _lastTickCall = 0, _tickTimer = null, _wifiAt = 0;
+
+function _mxTs(t) { return MxApi.parseTs(t); }
+
+// ترتيب الحالات: صف أقدم يصل متأخراً (RPC مقابل Realtime) لا يُرجع الشاشة للخلف
+function _mxRankOf(r) {
+  if (r.status === 'finished') return 1e9;
+  const ans = (r.p1_ans ? 1 : 0) + (r.p2_ans ? 1 : 0);
+  return (r.q_seq || 0) * 1000 + (r.q_closed ? 500 : 0) + ans * 100;
+}
+
 function startMatch(opp) {
   opponent = opp;
-  myMatchPts = 0;
-  oppMatchPts = 0;
-  usedQIds = [];
-  matchStartTime = Date.now();
-  lastChatTs = Date.now();
-  isInMatch = true;
-  _matchResultShown = false; // إعادة تعيين لمنع تكرار شاشة النتيجة
+  myMatchPts = 0; oppMatchPts = 0; usedQIds = [];
+  isInMatch = true; _matchResultShown = false; _finishing = false;
+  _mxIntroOver = false; _mxStarted = false; _mxRank = -1; _chainAsked = false;
+  _oppSeenSeq = 0; _closedSeq = 0; qSeq = 0; qChain = []; oppAnsweredIdx = null;
+  _lastMsgN = (_mxRow0.message && _mxRow0.message.n) || 0;
+  _lastFxN  = (_mxRow0.fx && _mxRow0.fx.n) || 0;
+  _oppLastHb = Date.now(); _mxAttachAt = Date.now(); _goneTries = 0; _goneAt = 0; _sockOpen = true;
   history.pushState(null, '', window.location.href); // لاعتراض زر الرجوع
-
   resetChainState();
-  _chainResolver = null; _chainSeenRt = null;
-  startOppRowListener();                       // اشترك في صف الخصم من الآن
-  rtUnsubscribe('chain-wait');
-  rtSubscribe('chain-wait', `id=eq.${currentUser.id}`, (record) => {   // وصول السلسلة لحظياً
-    const ch = parseChain(record && record.question);
-    if (ch.length >= 2) { _chainSeenRt = ch; if (_chainResolver) _chainResolver(ch); }
-  });
 
-  // ── التجهيز يجري أثناء شاشة التحميل (تصفير النقاط + تهيئة سلسلة الأسئلة) ──
-  const prep = prepareMatchChain(opp);
+  MxApi.init(currentUser.id, { row: onMatchRow, hb: onOppHb, sec: matchSecond, sock: onMxSock });
+  MxApi.attach(_mxRow0.id);
+  onMatchRow(_mxRow0, 'boot');
 
-  // ── شاشة البرق قبل بدء المباراة ──
-  showMatchIntroScreen(opp, async () => {
-    await prep;                                   // تأكد أن التجهيز انتهى
-    const ok = await loadChainFromTable();        // الاثنان يحمّلان السلسلة كاملة من الجدول
-    if (!ok) { abortMatchNoChain(); return; }
-    _actuallyStartMatch(opp);
-  });
+  // شاشة البرق حتى لحظة play_at (بتوقيت السيرفر — واحدة للاعبين)
+  showMatchIntroScreen(opp, () => { _mxIntroOver = true; _mxIntroOverAt = Date.now(); tryBeginMatch(); });
+}
+
+// سلسلة الأسئلة: أول عميل يفتح الصفحة يكتبها، والسيرفر يقبلها مرة واحدة فقط
+function _ensureChain(row) {
+  if (row.chain || _chainAsked || typeof QUESTIONS === 'undefined') return;
+  _chainAsked = true;
+  MxApi.setChain(buildQuestionChain().join(','));
+}
+
+function onMxSock(s) {
+  _sockOpen = !!s.open;
+  if (s.open) { _oppLastHb = Date.now(); _goneTries = 0; }   // لا أحكم على الخصم وأنا كنت مقطوعاً
+}
+function onOppHb(p) { _oppLastHb = Date.now(); _oppMs = Number(p.ms) || 1; _goneTries = 0; }
+
+function onMatchRow(row, src) {
+  if (!row || !row.id || row.id !== MxApi.gameId()) return;
+  const rk = _mxRankOf(row);
+  if (rk < _mxRank) return;                      // نسخة أقدم
+  _mxRank = rk; _mx = row;
+  _myIs = Number(row.p1_id) === Number(currentUser.id) ? 1 : 2;
+  if (!isInMatch) return;
+
+  handleMsgFromRow(row);
+  handleFxFromRow(row);
+  if (row.status === 'finished') { onMatchFinished(row); return; }
+  _ensureChain(row);
+  tryBeginMatch();
+  if (_mxStarted) syncFromRow(row);
+}
+
+function tryBeginMatch() {
+  if (_mxStarted || !_mxIntroOver || !_mx || !_mx.chain || _mx.status !== 'active') return;
+  _mxStarted = true;
+  qChain = parseChain(_mx.chain);
+  _actuallyStartMatch(opponent);
+  syncFromRow(_mx);
+  _scheduleTickFor(_mx);
+}
+
+function _setPts(elId, val, prev) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  el.textContent = val;
+  if (val !== prev) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); setTimeout(() => el.classList.remove('bump'), 300); }
+}
+
+function syncFromRow(row) {
+  const my = _myIs === 1 ? 'p1' : 'p2', op = _myIs === 1 ? 'p2' : 'p1';
+  const mp = row[my + '_pts'] || 0, opp = row[op + '_pts'] || 0;
+  if (mp !== myMatchPts)  { _setPts('my-pts-m', mp, myMatchPts);  myMatchPts = mp; }
+  if (opp !== oppMatchPts) { _setPts('opp-pts-m', opp, oppMatchPts); oppMatchPts = opp; }
+  currentUser.points = mp;
+
+  if (row.q_seq && row.q_seq !== qSeq) showRowQuestion(row);
+  if (!currentQ) return;
+  handleAnswersFromRow(row, my, op);
+  if (row.q_closed && _closedSeq !== qSeq) {
+    _closedSeq = qSeq;
+    disableOptions();
+    answered = true;
+    const btns = document.querySelectorAll('.option-btn');
+    if (btns[currentQ.a]) btns[currentQ.a].classList.add('correct');
+    const a1 = row.p1_ans, a2 = row.p2_ans;
+    if (a1 === 'timeout' || a2 === 'timeout') setStatus('⏱ انتهى وقت السؤال!', 'warn');
+  }
+  _scheduleTickFor(row);
+}
+
+// عرض سؤال الصف الحالي (يُحدَّد بـ q_idx داخل السلسلة، والاثنان يريان نفس السؤال)
+function showRowQuestion(row) {
+  if (!qChain.length) return;
+  let idx = Number(row.q_idx) || 0, guard = 0, q = null;
+  while (guard++ < qChain.length) {
+    q = QUESTIONS.find(x => Number(x.id) === Number(qChain[idx % qChain.length]));
+    if (q) break;
+    idx++;                                           // id غير موجود → تخطَّ (نفس السلوك عند الاثنين)
+  }
+  if (!q) return;
+  qSeq = row.q_seq;
+  qChainIdx = idx % qChain.length;
+  usedQIds.push(q.id);
+  currentQ = q;
+  answered = false;
+  oppAnsweredIdx = null;
+  _timeWarnPlayed = false;
+  _replaceUsed(false);
+  hideOppCallingFriend();
+  renderQuestion(q);
+  updateQTimerUI();
+}
+
+function handleAnswersFromRow(row, my, op) {
+  const myAns = row[my + '_ans'], oppAns = row[op + '_ans'];
+
+  // إجابتي موجودة في الصف ولم أضغط في هذه الجلسة (استئناف بعد إعادة تحميل)
+  if (myAns && !answered) { answered = true; disableOptions(); }
+
+  // إجابة الخصم (تُعالَج مرة واحدة لكل سؤال)
+  if (oppAns && oppAns !== 'timeout' && _oppSeenSeq !== qSeq) {
+    _oppSeenSeq = qSeq;
+    const btns = document.querySelectorAll('.option-btn');
+    if (oppAns === 'correct') {
+      oppAnsweredIdx = 'correct';
+      if (!myAns) {
+        playHijackSound();
+        setStatus('⚡ خصمك خطف السؤال!', 'warn');
+        disableOptions(); answered = true;
+      } else {
+        setStatus('⚡ خصمك أجاب صحيحاً! ننتقل...', 'warn');
+      }
+    } else {
+      const ci = parseInt(String(oppAns).split(':')[1]);
+      oppAnsweredIdx = isNaN(ci) ? -1 : ci;
+      if (!isNaN(ci) && btns[ci] && !btns[ci].classList.contains('correct')) btns[ci].classList.add('opp-wrong');
+      if (!myAns) setStatus('❌ خصمك أخطأ!', 'good');
+      else setStatus('❌ كلاكما أخطأ! ننتقل للسؤال التالي...', 'bad');
+    }
+  }
+}
+
+// ───────── المؤقتات (من ساعة السيرفر) ─────────
+function updateQTimerUI(now) {
+  if (!_mx || !currentQ) return;
+  if (answered || _mx.q_closed) return;                      // يتجمّد عند الإجابة/إغلاق السؤال
+  now = now || MxApi.serverNow();
+  const left = Math.max(0, Math.ceil((_mxTs(_mx.q_started_at) + 60000 - now) / 1000));
+  const t = document.getElementById('q-timer-text'), bar = document.getElementById('q-timer-bar');
+  if (t) t.textContent = left;
+  if (bar) { bar.style.width = Math.min(100, left / 60 * 100) + '%'; bar.style.background = left <= 15 ? 'var(--red)' : 'var(--blue)'; }
+  if (left === 10 && !_timeWarnPlayed) { _timeWarnPlayed = true; playTimeWarningSound(); }
+}
+function continueQTimer() { updateQTimerUI(); }
+
+function updateTotalTimerUI(now) {
+  const rem = Math.max(0, _mxTs(_mx.ends_at) - now);
+  const h = Math.floor(rem / 3600000), m = Math.floor((rem % 3600000) / 60000), s = Math.floor((rem % 60000) / 1000);
+  const el = document.getElementById('match-timer-display');
+  if (el) el.textContent = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+}
+
+// ───────── تقدّم الزمن: السيرفر هو من يغلق السؤال ويفتح التالي — نستدعيه عند حدود الوقت فقط ─────────
+function _nextBoundary(row) {
+  const ends = _mxTs(row.ends_at);
+  let due = row.q_closed ? _mxTs(row.next_at) : _mxTs(row.q_started_at) + 60000;
+  if (!isFinite(due)) due = ends;
+  return Math.min(due, ends);
+}
+function _scheduleTickFor(row) {
+  clearTimeout(_tickTimer);
+  if (!row || row.status !== 'active') return;
+  const wait = Math.max(0, _nextBoundary(row) - MxApi.serverNow()) + 40;
+  _tickTimer = setTimeout(doMatchTick, wait);
+}
+async function doMatchTick() {
+  if (!isInMatch || _tickBusy || !_mx || _mx.status !== 'active') return;
+  _tickBusy = true; _lastTickCall = Date.now();
+  try { await MxApi.tick(); } finally { _tickBusy = false; }
+  if (_mx && _mx.status === 'active') _scheduleTickFor(_mx);   // لو رجع الصف بدون تغيير (فرق ساعة بسيط) نعيد المحاولة
+}
+
+// تُستدعى كل ثانية من Worker (لا تتباطأ في الخلفية)
+function matchSecond() {
+  if (!isInMatch || !_mx || isOfflineMatch) return;
+  const now = MxApi.serverNow();
+  if (_mxStarted) { updateTotalTimerUI(now); updateQTimerUI(now); }
+
+  // نسخة احتياطية للمؤقت: لو فات موعد الحد بأكثر من ثانية ولم يتقدّم الصف → استدعِ tick
+  if (_mx.status === 'active' && now >= _mxTs(_mx.play_at) && now > _nextBoundary(_mx) + 1000 && Date.now() - _lastTickCall > 1500) doMatchTick();
+
+  // لم تصل السلسلة بعد شاشة التحميل → إلغاء
+  if (_mxIntroOver && !_mxStarted && Date.now() - _mxIntroOverAt > 8000) { abortMatchNoChain(); return; }
+
+  // انقطاع الخصم: غابت نبضات القناة ≥ 8 ث (وأنا متصل) → اطلب الفوز، والسيرفر يتحقق
+  if (_sockOpen && Date.now() - _mxAttachAt > 12000 && _mx.status === 'active') {
+    const silent = Date.now() - _oppLastHb;
+    if (silent >= 8000) {
+      updateWifiIcon('opp-wifi-indicator', 0);
+      setStatus('📡 خصمك فقد الاتصال...', 'warn');
+      if (Date.now() - _goneAt > 3000 && _goneTries < 6) { _goneAt = Date.now(); _goneTries++; MxApi.claimGone(); }
+    }
+  }
+
+  // أيقونات الواي فاي (زمن استجابة الـ WebSocket) — كل 5 ثوانٍ
+  if (Date.now() - _wifiAt > 5000) {
+    _wifiAt = Date.now();
+    updateWifiIcon('my-wifi-indicator', _sockOpen ? (MxApi.myRtt() || 1) : 0);
+    if (Date.now() - _oppLastHb < 8000) updateWifiIcon('opp-wifi-indicator', _oppMs || 1);
+  }
+}
+
+function abortMatchNoChain() {
+  isInMatch = false;
+  MxApi.resign().finally(() => { MxApi.detach(); alert('تعذّر تحميل أسئلة المباراة، سيتم الرجوع للرئيسية.'); location.replace('/'); });
+}
+
+// ───────── الدردشة والمؤثرات (من الصف) ─────────
+function handleMsgFromRow(row) {
+  const m = row.message;
+  if (!m || !m.n || m.n <= _lastMsgN) return;
+  _lastMsgN = m.n;
+  if (Number(m.from) !== Number(currentUser.id)) addChatBubble(m.text, false, m.name || '');
+}
+function handleFxFromRow(row) {
+  const fx = row.fx;
+  if (!fx || !fx.n || fx.n <= _lastFxN) return;
+  _lastFxN = fx.n;
+  if (Number(fx.from) === Number(currentUser.id)) return;
+  if (fx.k === 'call') showOppCallingFriend(fx.name || '');
+  else if (fx.k === 'call_end') hideOppCallingFriend();
+  else if (fx.k === 'flip' && _mxStarted && fx.seq === qSeq && !answered && !row.q_closed) { playFlipSound(); applyFlipToQuestion(); }
 }
 
 // ==================== QUESTION CHAIN (سلسلة الأسئلة) ====================
@@ -210,86 +430,6 @@ function buildQuestionChain() {
 function parseChain(raw) {
   if (raw === null || raw === undefined) return [];
   return String(raw).split(',').map(x => Number(x.trim())).filter(n => Number.isFinite(n) && n > 0);
-}
-
-// تصفير النقاط + (للأصغر فقط) تصفير السلسلة القديمة وكتابة سلسلة جديدة للاثنين
-async function prepareMatchChain(opp) {
-  try {
-    // 1) تحقق من تصفير النقاط
-    const zeroPts = async (id) => {
-      const r = await sbFetch(`/rest/v1/system?id=eq.${id}&select=points`, { method: 'GET' });
-      if (r && r[0] && (r[0].points || 0) !== 0) {
-        await sbFetch(`/rest/v1/system?id=eq.${id}`, { method: 'PATCH', body: JSON.stringify({ points: 0 }) });
-      }
-    };
-    await zeroPts(currentUser.id);
-    if (opp && opp.id && opp.id !== 'cpu') await zeroPts(opp.id);
-    currentUser.points = 0;
-
-    // 2) صاحب الـ id الأصغر فقط يهيّئ السلسلة
-    if (Number(currentUser.id) < Number(opp.id)) {
-      // أ) امسح أي سلسلة قديمة
-      await sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, { method: 'PATCH', body: JSON.stringify({ question: '', answer: 'none' }) });
-      await sbFetch(`/rest/v1/system?id=eq.${opp.id}`,        { method: 'PATCH', body: JSON.stringify({ question: '', answer: 'none' }) });
-      // ب) كوّن سلسلة جديدة وأرسلها للاثنين
-      const chainStr = buildQuestionChain().join(',');
-      await sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, { method: 'PATCH', body: JSON.stringify({ question: chainStr }) });
-      await sbFetch(`/rest/v1/system?id=eq.${opp.id}`,        { method: 'PATCH', body: JSON.stringify({ question: chainStr }) });
-    }
-  } catch (e) { console.warn('prepareMatchChain', e); }
-}
-
-// يستخدمها الاثنان (الأصغر والأكبر) بنفس الطريقة: قراءة السلسلة كاملة من الجدول مرة واحدة
-let _chainResolver = null, _chainSeenRt = null;
-async function loadChainFromTable() {
-  const apply = (chain) => { qChain = chain; qChainIdx = 0; qSeq = 0; rtUnsubscribe('chain-wait'); return true; };
-  const read = async () => {
-    const r = await sbFetch(`/rest/v1/system?id=eq.${currentUser.id}&select=question`, { method: 'GET' });
-    const ch = parseChain(r && r[0] ? r[0].question : '');
-    return ch.length >= 2 ? ch : null;
-  };
-  // 1) قراءة من الجدول (نفس الطريقة للأصغر والأكبر)
-  let ch = await read();
-  if (ch) return apply(ch);
-  // 2) لم تصل بعد → انتظر حدث Realtime (بدون استطلاع)، مع قراءة احتياطية واحدة في النهاية
-  if (_chainSeenRt) return apply(_chainSeenRt);
-  ch = await new Promise((resolve) => {
-    _chainResolver = resolve;
-    setTimeout(async () => resolve(_chainSeenRt || await read()), 10000);
-  });
-  _chainResolver = null;
-  return ch ? apply(ch) : false;
-}
-
-function abortMatchNoChain() {
-  isInMatch = false;
-  sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, { method: 'PATCH', body: JSON.stringify({ match: 'off', question: '', answer: 'none', points: 0 }) })
-    .finally(() => { alert('تعذّر تحميل أسئلة المباراة، سيتم الرجوع للرئيسية.'); location.replace('/'); });
-}
-
-// عرض سؤال الـ index الحالي (محلياً بدون أي اتصال بالجدول)
-function showChainQuestion() {
-  let guard = 0, q = null;
-  while (guard++ < qChain.length) {
-    q = QUESTIONS.find(x => Number(x.id) === Number(qChain[qChainIdx]));
-    if (q) break;
-    qChainIdx = (qChainIdx + 1) % qChain.length;   // id غير موجود → تخطَّ
-  }
-  if (!q) { endMatch('time'); return; }
-  qSeq++;
-  usedQIds.push(q.id);
-  currentQ = q;
-  answered = false;
-  oppAnsweredIdx = null;
-  _replaceUsed(false);
-  renderQuestion(q);
-  startQTimer();
-  pollForOpponentAnswer();
-}
-
-function advanceChain() {
-  qChainIdx++;
-  if (qChainIdx >= qChain.length) qChainIdx = 0;   // انتهت الـ 50 → ارجع من الأول
 }
 
 function showMatchIntroScreen(opp, onDone) {
@@ -417,29 +557,31 @@ function showMatchIntroScreen(opp, onDone) {
   const count  = intro.querySelector('#mi-count');
   const total  = 10;
   const circum = 119.4;
-  let remaining = total;
-
-  // تحرك أول مباشرة
+  const playAtMs = _mx ? _mxTs(_mx.play_at) : Date.now() + total * 1000;
+  // ننتظر مزامنة ساعة السيرفر (حتى 4 ث) قبل الحساب، حتى لا يختلف العدّاد بين اللاعبين بسبب ساعة الجهاز
+  const calcRem = () => (MxApi.clockReady() || Date.now() - _mxAttachAt > 4000)
+    ? Math.max(0, Math.ceil((playAtMs - MxApi.serverNow()) / 1000)) : total;
+  let remaining = Math.min(total, calcRem());
+  count.textContent = remaining;
   ring.style.strokeDashoffset = circum * (remaining / total);
 
   const tick = setInterval(() => {
-    remaining--;
-    count.textContent = remaining;
-    ring.style.strokeDashoffset = circum * (remaining / total);
-
+    const r = calcRem();
+    if (r !== remaining) {
+      remaining = r;
+      count.textContent = remaining;
+      ring.style.strokeDashoffset = circum * (remaining / total);
+    }
     if (remaining <= 0) {
       clearInterval(tick);
-      // اختفاء ناعم ثم تشغيل المباراة
-      intro.style.animation = 'miExit 0.35s ease forwards';
-      setTimeout(() => { intro.remove(); onDone(); }, 350);
+      intro.style.animation = 'miExit 0.35s ease forwards';   // اختفاء ناعم
+      setTimeout(() => intro.remove(), 350);
+      onDone();                                               // تبدأ المباراة في لحظة play_at بتوقيت السيرفر
     }
-  }, 1000);
+  }, 200);
 }
 
 function _actuallyStartMatch(opp) {
-
-  // (تصفير النقاط وتجهيز السلسلة تمّا أثناء شاشة التحميل)
-
   document.getElementById('my-name-m').textContent = currentUser.name;
   document.getElementById('my-pts-m').textContent = '0';
   document.getElementById('my-country-m').textContent = currentUser.country || '';
@@ -470,33 +612,6 @@ function _actuallyStartMatch(opp) {
   document.getElementById('match-chat').style.display = 'block';
 
   showPage('match');
-
-  // Match total timer (5 minutes)
-  matchTotalTimer = setInterval(() => {
-    const elapsed = Date.now() - matchStartTime;
-    const remaining = (5 * 60 * 1000) - elapsed;
-    if (remaining <= 0) { endMatch('time'); return; }
-    const h = Math.floor(remaining / 3600000);
-    const m = Math.floor((remaining % 3600000) / 60000);
-    const s = Math.floor((remaining % 60000) / 1000);
-    document.getElementById('match-timer-display').textContent =
-      `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
-  }, 1000);
-
-  // clear my match-message on start
-  sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, { method: 'PATCH', body: JSON.stringify({ 'match-message': '' }) });
-
-  startChatPolling();
-  startOpponentResultPolling();
-  startOpponentCallFriendListener();
-  startInternetMonitoring();
-  startOppInternetWatcher();
-  startOppTimeWatcher(); // كشف انقطاع اتصال الخصم عبر عمود time
-  _myFlipSubscribed = false;
-  _oppDisconnected = false;
-  startFlipListener();
-
-  showChainQuestion();
 }
 
 function renderQuestion(q) {
@@ -523,38 +638,6 @@ function setStatus(text, cls='') {
   const el = document.getElementById('match-status');
   el.textContent = text;
   el.className = 'status-bar' + (cls ? ' ' + cls : '');
-}
-
-function startQTimer() {
-  clearInterval(qTimerInterval);
-  _timeWarnPlayed = false;
-  _remainingTimerSecs = 60; // إعادة ضبط الوقت فقط هنا (عند سؤال جديد حقيقي)
-  let t = 60;
-  document.getElementById('q-timer-text').textContent = t;
-  document.getElementById('q-timer-bar').style.width = '100%';
-  document.getElementById('q-timer-bar').style.background = 'var(--blue)';
-  qTimerInterval = setInterval(() => {
-    t--;
-    _remainingTimerSecs = t; // نحفظ الوقت المتبقي دائماً
-    document.getElementById('q-timer-text').textContent = t;
-    document.getElementById('q-timer-bar').style.width = (t / 60 * 100) + '%';
-    if (t <= 15) document.getElementById('q-timer-bar').style.background = 'var(--red)';
-    if (t === 10 && !_timeWarnPlayed) { _timeWarnPlayed = true; playTimeWarningSound(); }
-    if (t <= 0) {
-      clearInterval(qTimerInterval);
-      setStatus('⏱ انتهى وقت السؤال!', 'warn');
-      disableOptions();
-      const btns2 = document.querySelectorAll('.option-btn');
-      if (btns2[currentQ.a]) btns2[currentQ.a].classList.add('correct');
-      if (!answered) {
-        answered = true;
-        sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, {
-          method: 'PATCH', body: JSON.stringify({ answer: 'timeout@' + qSeq })
-        });
-      }
-      setTimeout(() => nextQuestion(), 2200);
-    }
-  }, 1000);
 }
 
 // ==================== SOUND EFFECTS (mp3 files) ====================
@@ -615,254 +698,94 @@ function playSearchSound() {
 let _timeWarnPlayed = false;
 
 
-// حالة إجابة الخصم للسؤال الحالي (نحتاجها لتحديد متى ننتقل)
-let oppAnsweredIdx = null; // index الإجابة التي اختارها الخصم أو null
+// حالة إجابة الخصم للسؤال الحالي
+let oppAnsweredIdx = null; // 'correct' | رقم الخيار الخاطئ | null
 
 async function answerQ(idx, btn) {
-  if (answered) return;
+  if (answered || !_mx || _mx.status !== 'active' || !currentQ) return;
   answered = true;
-  clearInterval(qTimerInterval);
   disableOptions();
 
   const correct = idx === currentQ.a;
+  const seq = qSeq;
   btn.classList.add(correct ? 'correct' : 'wrong');
 
   if (correct) {
     playCorrectSound();
-    myMatchPts += 10;
-    const myPtsEl = document.getElementById('my-pts-m');
-    if (myPtsEl) { myPtsEl.textContent = myMatchPts; myPtsEl.classList.remove('bump'); void myPtsEl.offsetWidth; myPtsEl.classList.add('bump'); setTimeout(()=>myPtsEl.classList.remove('bump'),300); }
     setStatus('إجابة صحيحة! +10 نقاط ✓', 'good');
-    await sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, {
-      method: 'PATCH', body: JSON.stringify({ answer: 'correct@' + qSeq, points: (currentUser.points || 0) + 10 })
-    });
-    currentUser.points = (currentUser.points || 0) + 10;
-    if (myMatchPts >= 100) { setTimeout(() => endMatch('win'), 1500); return; }
-    // إذا الخصم أجاب بالفعل (صح أو غلط) → انتقل فوراً
-    // إذا الخصم لم يجب بعد → انتقل فوراً لأن "أحد اللاعبين خطف السؤال"
-    setTimeout(() => nextQuestion(), 1800);
   } else {
     playWrongSound();
-    myMatchPts = Math.max(0, myMatchPts - 5);
-    const myPtsEl2 = document.getElementById('my-pts-m');
-    if (myPtsEl2) { myPtsEl2.textContent = myMatchPts; }
-    // أظهر الإجابة الصحيحة والخيار الذي اخترته
     const btns = document.querySelectorAll('.option-btn');
     if (btns[currentQ.a]) btns[currentQ.a].classList.add('correct');
-    await sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, {
-      method: 'PATCH', body: JSON.stringify({ answer: `wrong:${idx}@${qSeq}`, points: Math.max(0, (currentUser.points || 0) - 5) })
-    });
-    currentUser.points = Math.max(0, (currentUser.points || 0) - 5);
-
-    // هل الخصم أخطأ هو الآخر؟
-    if (oppAnsweredIdx !== null && oppAnsweredIdx !== 'correct') {
-      // كلانا أخطأ → انتقل للسؤال التالي
-      setStatus('❌ كلاكما أخطأ! ننتقل للسؤال التالي...', 'bad');
-      setTimeout(() => nextQuestion(), 2000);
-    } else if (oppAnsweredIdx === null) {
-      // الخصم لم يجب بعد → انتظر، وأخبر اللاعب
-      setStatus('❌ أخطأت! انتظر خصمك...', 'bad');
-      // الانتقال سيحدث عند pollForOpponentAnswer
-    }
-    // لو oppAnsweredIdx === 'correct' → الخصم أجاب صح قبلي، الانتقال سيحدث من pollForOpponentAnswer
-  }
-}
-
-// ==================== OPPONENT ROW (Realtime) ====================
-// قناة Realtime واحدة على صف الخصم تحمل كل شيء: الإجابات، النقاط، نبض الاتصال، الإنترنت، طلب صديق
-let _oppRow = null;            // آخر نسخة من صف الخصم وصلتني عبر Realtime
-let _oppProcessedSeq = -1;     // آخر سؤال عالجتُ إجابة الخصم عليه
-let _oppLastBeat = 0;          // وقت (محلي) آخر نبضة وصلت من الخصم
-let _oppRowActive = false;
-
-function startOppRowListener() {
-  if (!opponent || !opponent.id || opponent.id === 'cpu') return;
-  rtUnsubscribe('opp-row');
-  _oppRow = null; _oppProcessedSeq = -1; _oppLastBeat = Date.now();
-  _oppRowActive = true;
-  rtSubscribe('opp-row', `id=eq.${opponent.id}`, onOppRowUpdate);
-}
-function stopOppRowListener() { _oppRowActive = false; rtUnsubscribe('opp-row'); rtUnsubscribe('opp-call-friend'); }
-
-function onOppRowUpdate(record) {
-  if (!record || !isInMatch) return;
-  const prev = _oppRow;
-  _oppRow = Object.assign({}, prev || {}, record);
-
-  // نبض الاتصال (عمود time يُحدَّث كل ثانية عند الخصم)
-  if (!prev || prev.time !== _oppRow.time) _oppLastBeat = Date.now();
-
-  // طلب صديق
-  if (!prev || prev['call_friend'] !== _oppRow['call_friend']) {
-    if (_oppRow['call_friend']) showOppCallingFriend(_oppRow['call_friend']);
-    else hideOppCallingFriend();
+    if (oppAnsweredIdx === null) setStatus('❌ أخطأت! انتظر خصمك...', 'bad');
   }
 
-  // سرعة الإنترنت
-  if (!prev || prev.internet !== _oppRow.internet) updateWifiIcon('opp-wifi-indicator', _oppRow.internet);
-
-  // الإجابة
-  handleOppAnswer();
+  // السيرفر يحسب النقاط ويغلق السؤال، والنتيجة تصل للاعبين عبر Realtime
+  const r = await MxApi.answer(seq, idx, correct);
+  if (!r.ok && qSeq === seq && _mx && !_mx.q_closed) {
+    answered = false;
+    document.querySelectorAll('.option-btn').forEach(b => { b.disabled = false; b.classList.remove('correct', 'wrong'); });
+    setStatus('تعذّر إرسال إجابتك، حاول مرة أخرى', 'bad');
+  }
 }
-
-// تُستدعى عند وصول حدث، وأيضاً عند بدء كل سؤال (لو كانت إجابة الخصم وصلت قبل أن أصل لنفس السؤال)
-function handleOppAnswer() {
-  if (!_oppRow || !currentQ || !opponent || !isInMatch) return;
-  const raw = _oppRow.answer;
-  if (!raw || raw === 'none') return;
-  const m = String(raw).match(/^(.*)@(\d+)$/);
-  if (!m) return;
-  const seq = Number(m[2]);
-  if (seq !== qSeq) return;                 // قديمة (أقل) أو لسؤال لم أصل له بعد (أكبر → تُعالج لاحقاً)
-  if (_oppProcessedSeq === seq) return;     // عولجت من قبل
-  _oppProcessedSeq = seq;
-
-    const rawAns = m[1]; // 'correct' أو 'wrong:N' أو 'timeout'
-    const oppCorrect = rawAns === 'correct';
-    const oppTimeout = rawAns === 'timeout';
-    const oppChoiceIdx = (!oppCorrect && !oppTimeout) ? parseInt(rawAns.split(':')[1]) : null;
-    oppAnsweredIdx = oppCorrect ? 'correct' : (oppTimeout ? 'timeout' : oppChoiceIdx);
-
-    // تحديث نقاط الخصم
-    oppMatchPts = _oppRow.points || 0;
-    const oppPtsEl = document.getElementById('opp-pts-m');
-    if (oppPtsEl) { oppPtsEl.textContent = oppMatchPts; oppPtsEl.classList.remove('bump'); void oppPtsEl.offsetWidth; oppPtsEl.classList.add('bump'); setTimeout(()=>oppPtsEl.classList.remove('bump'),300); }
-
-    // تحقق من فوز الخصم بنقاط المباراة (100+)
-    if (oppMatchPts >= 100) {
-      setTimeout(() => endMatch('lose'), 500);
-      return;
-    }
-
-    if (oppCorrect) {
-      if (!answered) {
-        // خصمي أجاب صح وأنا لم أجب → خطف السؤال
-        playHijackSound();
-        setStatus('⚡ خصمك خطف السؤال!', 'warn');
-        disableOptions();
-        answered = true;
-        clearInterval(qTimerInterval);
-        const btns = document.querySelectorAll('.option-btn');
-        if (btns[currentQ.a]) btns[currentQ.a].classList.add('correct');
-        setTimeout(() => nextQuestion(), 2200);
-      } else {
-        // أنا أجبت خطأ قبله، والآن هو أجاب صح → انتقل للسؤال التالي
-        setStatus('⚡ خصمك أجاب صحيحاً! ننتقل...', 'warn');
-        setTimeout(() => nextQuestion(), 2000);
-      }
-    } else {
-      // الخصم أخطأ → أظهر الإجابة التي اختارها
-      const btns = document.querySelectorAll('.option-btn');
-      if (!isNaN(oppChoiceIdx) && btns[oppChoiceIdx] && !btns[oppChoiceIdx].classList.contains('correct')) {
-        btns[oppChoiceIdx].classList.add('opp-wrong');
-      }
-
-      if (!answered) {
-        // أنا لم أجب بعد → أخبرني أن الخصم أخطأ، أنتظر إجابتي
-        setStatus('❌ خصمك أخطأ!', 'good');
-      } else {
-        // أنا أجبت خطأ أيضاً → الاتنين أخطآ → انتقل
-        setStatus('❌ كلاكما أخطأ! ننتقل للسؤال التالي...', 'bad');
-        setTimeout(() => nextQuestion(), 2000);
-      }
-    }
-}
-
-// اسم قديم: لم يعد استطلاعاً — فقط افحص إن كانت إجابة الخصم وصلت مسبقاً
-function pollForOpponentAnswer() { handleOppAnswer(); }
 
 function disableOptions() {
   document.querySelectorAll('.option-btn').forEach(b => b.disabled = true);
 }
 
-function nextQuestion() {
-  clearInterval(qTimerInterval);
-  advanceChain();
-  showChainQuestion();
-}
+function nextQuestion() { /* التقدّم بين الأسئلة يقرره السيرفر (matches_tick) ويصل عبر Realtime */ }
 
-async function endMatch(reason) {
-  isInMatch = false;
-  clearInterval(matchTotalTimer);
-  clearInterval(qTimerInterval);
-  clearInterval(chatPollInterval);
-  clearInterval(oppResultPollInterval);
-  clearInterval(_internetInterval);
-  clearInterval(_oppInternetInterval);
-  stopOppTimeWatcher(); // إيقاف مراقبة وقت الخصم
-  rtUnsubscribe('chat-listen');
-  stopOppRowListener();
-  rtUnsubscribe('my-result');
-  rtUnsubscribe('chain-wait');
-  rtUnsubscribe('my-flip');
-  _myFlipSubscribed = false;
-  _oppDisconnected = false;
-  hideOppCallingFriend();
-  document.getElementById('match-chat').style.display = 'none';
+// ───────── نهاية المباراة: السيرفر أنهاها وحسب المكافآت، والعميل يعرض النتيجة فقط ─────────
+function onMatchFinished(row) {
+  if (_finishing) return;
+  _finishing = true;
+  clearTimeout(_tickTimer);
 
-  // حساب نتيجة لوحة الصدارة (level)
-  let levelDelta = 0;
-  let coinDelta = 0;
-  let matchResult = ''; // 'win' | 'lose' | 'draw'
+  const myId = Number(currentUser.id);
+  const my = _myIs === 1 ? 'p1' : 'p2', op = _myIs === 1 ? 'p2' : 'p1';
+  const mp = row[my + '_pts'] || 0, opp = row[op + '_pts'] || 0;
+  if (mp !== myMatchPts)  { _setPts('my-pts-m', mp, myMatchPts);  myMatchPts = mp; }
+  if (opp !== oppMatchPts) { _setPts('opp-pts-m', opp, oppMatchPts); oppMatchPts = opp; }
 
-  if (reason === 'win') {
-    matchResult = 'win';
-    levelDelta = 3;
-    coinDelta = 10;
-  } else if (reason === 'disconnect-win') {
-    matchResult = 'win';
-    levelDelta = 3;
-    coinDelta = 10;
-  } else if (reason === 'lose') {
-    matchResult = 'lose';
-    levelDelta = -1;
-    coinDelta = 0;
-  } else {
-    // انتهى الوقت
-    if (myMatchPts > oppMatchPts) { matchResult = 'win'; levelDelta = 3; coinDelta = 10; }
-    else if (myMatchPts === oppMatchPts) { matchResult = 'draw'; levelDelta = 2; coinDelta = 5; }
-    else { matchResult = 'lose'; levelDelta = -1; coinDelta = 0; }
+  if (row.result === 'abandoned' || !row.result) { isInMatch = false; MxApi.detach(); location.replace('/'); return; }
+
+  let result = 'draw';
+  if (row.result !== 'draw') result = Number(row.winner_id) === myId ? 'win' : 'lose';
+  const reason = row.end_reason;
+  let display = result;
+  if (result === 'win' && reason === 'resign') display = 'win-forfeit';
+
+  disableOptions();
+  let delay = 700;
+  if (reason === 'points') delay = 1500;
+  if (reason === 'disconnect') {
+    delay = 2500;
+    if (result === 'win') { playDisconnectSound(); setStatus('📡 انقطع اتصال خصمك! حصلت على +3 نقاط 🎉', 'good'); }
   }
 
-  // حفظ القيم القديمة قبل التحديث (لعرضها في شاشة النتيجة)
-  const oldLevel = Math.max(0, (currentUser.level || 0));
-  const oldCoin  = Math.max(0, (currentUser.coin  || 0));
+  setTimeout(() => {
+    isInMatch = false;
+    MxApi.detach();
+    hideOppCallingFriend();
+    document.getElementById('match-chat').style.display = 'none';
 
-  const newLevel = Math.max(0, oldLevel + levelDelta);
-  const newCoin  = Math.max(0, oldCoin  + coinDelta);
+    const rw = (row.rewards && row.rewards[String(myId)]) || { level: 0, coin: 0 };
+    const oldLevel = Math.max(0, currentUser.level || 0);
+    const oldCoin  = Math.max(0, currentUser.coin  || 0);
+    currentUser.level = Math.max(0, oldLevel + (rw.level || 0));
+    currentUser.coin  = Math.max(0, oldCoin  + (rw.coin  || 0));
+    currentUser.points = 0;
+    localStorage.setItem('genius_user', JSON.stringify(currentUser));
 
-  // إعادة ضبط النقاط (points) بعد المباراة + تحديث level + coin
-  await sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, {
-    method: 'PATCH',
-    body: JSON.stringify({ match: 'off', question: '', answer: 'none', 'match-message': '', points: 0, level: newLevel, coin: newCoin })
-  });
-  currentUser.points = 0;
-  currentUser.level = newLevel;
-  currentUser.coin = newCoin;
-  localStorage.setItem('genius_user', JSON.stringify(currentUser));
-
-  // حفظ المباراة في local storage
-  saveMatchHistory(matchResult, myMatchPts, oppMatchPts, coinDelta, levelDelta);
-
-  // إشعار الخصم بنتيجته
-  if (opponent) {
-    const oppLevelDelta = matchResult === 'win' ? -2 : matchResult === 'lose' ? 3 : 1;
-    const oppNewLevel = Math.max(0, (opponent.level || 0) + oppLevelDelta);
-    const oppResult = matchResult === 'win' ? 'lose' : matchResult === 'lose' ? 'win' : 'draw';
-    await sbFetch(`/rest/v1/system?id=eq.${opponent.id}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ match: 'off', question: '', answer: 'none', 'match-message': '', points: 0, level: oppNewLevel,
-        'end-result': oppResult })
-    });
-  }
-
-  showMatchResult(matchResult, oldLevel, oldCoin);
+    saveMatchHistory(result, myMatchPts, oppMatchPts, rw.coin || 0, rw.level || 0);
+    showMatchResult(display, oldLevel, oldCoin, { level: rw.level || 0, coin: rw.coin || 0 });
+  }, delay);
 }
 
 // متغير لمنع تكرار شاشة النتيجة
 let _matchResultShown = false;
 
-function showMatchResult(result, oldLevel, oldCoin) {
+function showMatchResult(result, oldLevel, oldCoin, deltas) {
   // منع عرض شاشة النتيجة أكثر من مرة
   if (_matchResultShown) return;
   _matchResultShown = true;
@@ -903,6 +826,7 @@ function showMatchResult(result, oldLevel, oldCoin) {
   if      (result === 'win' || result === 'win-forfeit') { coinD = 10; levelD = 3; }
   else if (result === 'draw')                             { coinD = 5;  levelD = 2; }
   else                                                    { coinD = 0;  levelD = -1; }
+  if (deltas) { coinD = deltas.coin || 0; levelD = deltas.level || 0; }   // القيم الفعلية من السيرفر
 
   const coinArr  = document.getElementById('rs-coin-arr');
   const levelArr = document.getElementById('rs-level-arr');
@@ -1019,7 +943,6 @@ async function _loadResultLeaderboard(result, levelDelta) {
 
 function closeMatch() {
   _matchResultShown = false;
-  clearInterval(oppResultPollInterval);
   clearInterval(matchTotalTimer);
   clearInterval(qTimerInterval);
   clearInterval(chatPollInterval);
@@ -1040,43 +963,19 @@ function confirmForfeit() {
 async function forfeitMatch() {
   if (!isInMatch || !opponent) return;
   isInMatch = false;
-
-  clearInterval(matchTotalTimer);
-  clearInterval(qTimerInterval);
-  clearInterval(chatPollInterval);
-  clearInterval(oppResultPollInterval);
-  clearInterval(_internetInterval);
-  clearInterval(_oppInternetInterval);
-  rtUnsubscribe('chat-listen');
-  stopOppRowListener();
-  rtUnsubscribe('my-result');
-  rtUnsubscribe('chain-wait');
-  rtUnsubscribe('my-flip');
+  _finishing = true;
+  clearTimeout(_tickTimer);
   hideOppCallingFriend();
 
-  const newLevel = Math.max(0, (currentUser.level || 0) - 1);
+  // السيرفر يسجّل الخسارة عندي والفوز للخصم (ويطبّق المكافآت)
+  await MxApi.resign();
+  MxApi.detach();
 
-  // سجّل خسارتي + أبلغ الخصم بالفوز
-  await sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, {
-    method: 'PATCH',
-    body: JSON.stringify({ match: 'off', question: '', answer: 'none', 'match-message': '', points: 0, level: newLevel })
-  });
+  const newLevel = Math.max(0, (currentUser.level || 0) - 1);
   currentUser.points = 0;
   currentUser.level = newLevel;
   localStorage.setItem('genius_user', JSON.stringify(currentUser));
-
   saveMatchHistory('lose', myMatchPts, oppMatchPts, 0, -1);
-
-  if (opponent) {
-    const oppNewLevel = Math.max(0, (opponent.level || 0) + 3);
-    await sbFetch(`/rest/v1/system?id=eq.${opponent.id}`, {
-      method: 'PATCH',
-      body: JSON.stringify({
-        match: 'off', question: '', answer: 'none', 'match-message': '', points: 0,
-        level: oppNewLevel, 'end-result': 'win-forfeit'
-      })
-    });
-  }
 
   document.getElementById('match-chat').style.display = 'none';
   document.getElementById('result-screen').classList.remove('show');
@@ -1103,64 +1002,8 @@ window.addEventListener('popstate', function(e) {
   }
 });
 
-// ==================== OPPONENT WIN DETECTION ====================
-let oppResultPollInterval = null;
-let _endResultHandling = false;
-function startOpponentResultPolling() {
-  clearInterval(oppResultPollInterval);
-  rtUnsubscribe('my-result');
-  _endResultHandling = false;
-  const handleEndResult = async (rawResult) => {
-    if (!currentUser || !opponent) return;
-    {
-      clearInterval(oppResultPollInterval);
-      clearInterval(matchTotalTimer);
-      clearInterval(qTimerInterval);
-      clearInterval(chatPollInterval);
-      isInMatch = false;
-      document.getElementById('match-chat').style.display = 'none';
-      // امسح نتيجة الخصم من قاعدة البيانات
-      await sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ 'end-result': '' })
-      });
-      // win-forfeit = فاز لأن خصمه انسحب
-      const displayResult = rawResult === 'win-forfeit' ? 'win-forfeit' : rawResult;
-
-      // حساب الدلتا وتحديث level وcoin قبل عرض النتيجة
-      const _oldLevel = Math.max(0, (currentUser.level || 0));
-      const _oldCoin  = Math.max(0, (currentUser.coin  || 0));
-      let _levelD = 0, _coinD = 0;
-      if (displayResult === 'win' || displayResult === 'win-forfeit') { _levelD = 3; _coinD = 10; }
-      else if (displayResult === 'draw') { _levelD = 2; _coinD = 5; }
-      else { _levelD = -1; _coinD = 0; }
-      const _newLevel = Math.max(0, _oldLevel + _levelD);
-      const _newCoin  = Math.max(0, _oldCoin  + _coinD);
-      await sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ match: 'off', points: 0, level: _newLevel, coin: _newCoin })
-      });
-      currentUser.points = 0;
-      currentUser.level = _newLevel;
-      currentUser.coin  = _newCoin;
-      localStorage.setItem('genius_user', JSON.stringify(currentUser));
-      saveMatchHistory(displayResult === 'win' || displayResult === 'win-forfeit' ? 'win' : displayResult, myMatchPts, oppMatchPts, _coinD, _levelD);
-
-      showMatchResult(displayResult, _oldLevel, _oldCoin);
-    }
-  };
-  const feed = (raw) => { if (raw && !_endResultHandling) { _endResultHandling = true; handleEndResult(raw); } };
-  window._feedEndResult = feed;
-  rtSubscribe('my-result', `id=eq.${currentUser.id}`, (record) => feed(record && record['end-result']));
-}
-
 // ==================== OPPONENT CALL FRIEND LISTENER (Realtime) ====================
 let _oppCallFriendToast = null;
-
-function startOpponentCallFriendListener() {
-  // أصبح جزءاً من قناة صف الخصم الموحّدة (opp-row)
-  if (!_oppRowActive) startOppRowListener();
-}
 
 function showOppCallingFriend(friendName) {
   hideOppCallingFriend();
@@ -1203,47 +1046,23 @@ function hideOppCallingFriend() {
 async function sendChatMsg() {
   const input = document.getElementById('chat-input');
   const text = input.value.trim();
-  if (!text || !opponent) return;
+  if (!text || !opponent || !isInMatch) return;
   input.value = '';
-
-  // أضف الرسالة محلياً فوراً
-  addChatBubble(text, true, currentUser.name);
-
-  // أرسل عبر Supabase في عمود match-message للخصم
-  await sbFetch(`/rest/v1/system?id=eq.${opponent.id}`, {
-    method: 'PATCH',
-    body: JSON.stringify({ 'match-message': JSON.stringify({ from: currentUser.name, text, ts: Date.now() }) })
-  });
+  addChatBubble(text, true, currentUser.name);     // تظهر عندي فوراً، وتُخزَّن في عمود message فتصل للخصم لحظياً
+  await MxApi.say(text);
 }
 
 function addChatBubble(text, mine, name) {
   const box = document.getElementById('chat-messages');
   const div = document.createElement('div');
   div.className = 'chat-bubble ' + (mine ? 'mine' : 'theirs');
-  div.innerHTML = `<div class="cb-name">${name}</div>${text}`;
+  const nm = document.createElement('div');
+  nm.className = 'cb-name';
+  nm.textContent = name || '';                     // textContent: لا يُنفَّذ HTML قادم من الخصم
+  div.appendChild(nm);
+  div.appendChild(document.createTextNode(text));
   box.appendChild(div);
   box.scrollTop = box.scrollHeight;
-}
-
-function startChatPolling() {
-  clearInterval(chatPollInterval);
-  rtUnsubscribe('chat-listen');
-
-  rtSubscribe('chat-listen', `id=eq.${currentUser.id}`, async (record) => {
-    const raw = record?.['match-message'];
-    if (!raw) return;
-    try {
-      const msg = JSON.parse(raw);
-      if (msg.ts && msg.ts > lastChatTs) {
-        lastChatTs = msg.ts;
-        addChatBubble(msg.text, false, msg.from);
-        await sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, {
-          method: 'PATCH',
-          body: JSON.stringify({ 'match-message': '' })
-        });
-      }
-    } catch(e) {}
-  });
 }
 
 // ==================== EXCLUSION SYSTEM ====================
@@ -1570,16 +1389,10 @@ async function callFriend(charKey) {
   friendCallInProgress = true;
   closeCallFriend();
 
-  await sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, {
-    method: 'PATCH',
-    body: JSON.stringify({ call_friend: ch.name })
-  });
+  if (!isOfflineMatch) await MxApi.fx('call', ch.name);      // يظهر عند الخصم لحظياً عبر Realtime
 
   showFriendOverlay(ch, async () => {
-    await sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ call_friend: null })
-    });
+    if (!isOfflineMatch) await MxApi.fx('call_end');
 
     if (!currentQ) { friendCallInProgress = false; return; }
     const qText = (currentQ.q || '').toLowerCase();
@@ -1722,35 +1535,6 @@ function renderQuestionNoTimerReset(q) {
   updateFlipBtn();
 }
 
-let _remainingTimerSecs = 60;
-function continueQTimer() {
-  // احفظ الوقت المتبقي من المؤقت الحالي
-  qTimerInterval = setInterval(() => {
-    _remainingTimerSecs--;
-    document.getElementById('q-timer-text').textContent = _remainingTimerSecs;
-    document.getElementById('q-timer-bar').style.width = (_remainingTimerSecs / 60 * 100) + '%';
-    if (_remainingTimerSecs <= 15) document.getElementById('q-timer-bar').style.background = 'var(--red)';
-    if (_remainingTimerSecs === 10 && !_timeWarnPlayed) { _timeWarnPlayed = true; playTimeWarningSound(); }
-    if (_remainingTimerSecs <= 0) {
-      clearInterval(qTimerInterval);
-      setStatus('⏱ انتهى وقت السؤال!', 'warn');
-      disableOptions();
-      const btns2 = document.querySelectorAll('.option-btn');
-      if (btns2[currentQ.a]) btns2[currentQ.a].classList.add('correct');
-      if (!answered) {
-        answered = true;
-        sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, {
-          method: 'PATCH', body: JSON.stringify({ answer: 'timeout@' + qSeq })
-        });
-      }
-      setTimeout(() => nextQuestion(), 2200);
-    }
-  }, 1000);
-}
-
-// ملاحظة: startQTimer يحفظ _remainingTimerSecs تلقائياً أثناء العمل
-// بحيث لو استُبدل السؤال يكمل continueQTimer من الوقت المتبقي
-
 // ==================== FLIP QUESTION SYSTEM ====================
 function updateFlipBtn() {
   const btn = document.getElementById('flip-btn');
@@ -1790,27 +1574,10 @@ async function useFlip() {
   storeLocal['flip'] = count - 1;
   localStorage.setItem('genius_store_' + currentUser.id, JSON.stringify(storeLocal));
 
-  // أكتب "on" في عمود flip في system للخصم
-  await sbFetch(`/rest/v1/system?id=eq.${opponent.id}`, {
-    method: 'PATCH',
-    body: JSON.stringify({ flip: 'on' })
-  });
+  await MxApi.fx('flip');      // يصل للخصم عبر Realtime ويُطبَّق عند سؤاله الحالي
 
   setStatus('🔀 تم قلب السؤال عند خصمك!', 'good');
   updateFlipBtn();
-}
-
-// مراقبة عمود flip الخاص بي وتطبيق القلب إذا كان "on"
-let _myFlipSubscribed = false;
-function startFlipListener() {
-  if (_myFlipSubscribed || !currentUser) return;
-  _myFlipSubscribed = true;
-  rtSubscribe('my-flip', `id=eq.${currentUser.id}`, (record) => {
-    if (record && record.flip === 'on') {
-      playFlipSound();
-      applyFlipToQuestion();
-    }
-  });
 }
 
 function applyFlipToQuestion() {
@@ -1818,104 +1585,6 @@ function applyFlipToQuestion() {
   if (!qEl) return;
   // اعكس النص حرفاً حرفاً
   qEl.textContent = qEl.textContent.split('').reverse().join('');
-  // امسح flip من قاعدة البيانات
-  sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, {
-    method: 'PATCH',
-    body: JSON.stringify({ flip: null })
-  });
-}
-
-// ابدأ الاستماع لـ flip عند بدء المباراة
-const _origStartMatchForFlip = window.startMatch;
-if (typeof startMatch === 'function') {
-  const __smf = window.startMatch;
-  window.startMatch = function(...args) {
-    _myFlipSubscribed = false;
-    startFlipListener();
-    return __smf.apply(this, args);
-  };
-}
-
-// امسح flip للخصم عند الانتقال للسؤال التالي (بعد انتهاء السؤال)
-const _origNextQ = window.nextQuestion;
-if (typeof nextQuestion === 'function') {
-  const __nq = nextQuestion;
-  window.nextQuestion = function(...args) {
-    // امسح flip الخاص بالخصم إذا كان مفعلاً
-    if (opponent && opponent.id && opponent.id !== 'cpu') {
-      sbFetch(`/rest/v1/system?id=eq.${opponent.id}&select=flip`).then(res => {
-        if (res && res[0] && res[0].flip === 'on') {
-          sbFetch(`/rest/v1/system?id=eq.${opponent.id}`, {
-            method: 'PATCH',
-            body: JSON.stringify({ flip: null })
-          });
-        }
-      });
-    }
-    replaceUsedThisQuestion = false;
-    updateReplaceBtn();
-    updateFlipBtn();
-    return __nq.apply(this, args);
-  };
-}
-
-// ==================== OPPONENT TIME-BASED DISCONNECT WATCHER ====================
-// يتحقق من عمود time للخصم: إذا توقف عن التحديث لـ 5 ثوانٍ → انقطع اتصاله
-
-let _oppTimeWatchInterval = null;
-
-function startOppTimeWatcher() {
-  if (_oppTimeWatchInterval) clearInterval(_oppTimeWatchInterval);
-  if (!opponent || opponent.id === 'cpu') return;
-  _oppLastBeat = Date.now(); // مهلة بداية
-
-  let _oppDisconnectedByTime = false;
-
-  _oppTimeWatchInterval = setInterval(async () => {
-    if (!isInMatch || !opponent || opponent.id === 'cpu') {
-      clearInterval(_oppTimeWatchInterval);
-      return;
-    }
-    try {
-      // لو اتصالي أنا بالـ Realtime مقطوع فلا أحكم على الخصم
-      if (!_rtSocket || _rtSocket.readyState !== WebSocket.OPEN) { _oppLastBeat = Date.now(); return; }
-      const diff = (Date.now() - _oppLastBeat) / 1000;
-
-      if (diff >= 5 && !_oppDisconnectedByTime && !_oppDisconnected) {
-        _oppDisconnectedByTime = true;
-        _oppDisconnected = true;
-        playDisconnectSound();
-
-        // +3 نقاط للاعب الحالي
-        myMatchPts += 3;
-        const myPtsEl = document.getElementById('my-pts-m');
-        if (myPtsEl) { myPtsEl.textContent = myMatchPts; myPtsEl.classList.add('bump'); setTimeout(() => myPtsEl.classList.remove('bump'), 300); }
-
-        // -1 نقطة من الخصم
-        oppMatchPts = Math.max(0, oppMatchPts - 1);
-        const oppPtsEl = document.getElementById('opp-pts-m');
-        if (oppPtsEl) oppPtsEl.textContent = oppMatchPts;
-
-        // أيقونة wifi منقطعة
-        updateWifiIcon('opp-wifi-indicator', 0);
-        setStatus('📡 انقطع اتصال خصمك (واي فاي)! حصلت على +3 نقاط 🎉', 'good');
-
-        setTimeout(() => {
-          if (isInMatch) endMatch('disconnect-win');
-        }, 2500);
-      } else if (diff < 5) {
-        _oppDisconnectedByTime = false;
-        if (_oppDisconnected && !_oppDisconnectedByTime) _oppDisconnected = false;
-      }
-    } catch(e) {}
-  }, 1000);
-}
-
-function stopOppTimeWatcher() {
-  if (_oppTimeWatchInterval) {
-    clearInterval(_oppTimeWatchInterval);
-    _oppTimeWatchInterval = null;
-  }
 }
 
 // ==================== FULLSCREEN ON LOAD ====================
@@ -1935,41 +1604,6 @@ function _onFirstInteraction() {
 }
 document.addEventListener('click', _onFirstInteraction, { once: true });
 document.addEventListener('touchstart', _onFirstInteraction, { once: true, passive: true });
-let _internetInterval = null;
-let _oppInternetInterval = null;
-
-let _lastBytesTime = null;
-let _lastBytesVal = 0;
-
-async function measureConnection() {
-  try {
-    // قياس زمن الاستجابة بـ ms مثل FC Mobile
-    const start = performance.now();
-    await fetch(SB_URL + '/rest/v1/', {
-      method: 'GET',
-      headers: { 'apikey': SB_KEY },
-      cache: 'no-store'
-    });
-    const ms = Math.round(performance.now() - start);
-    return Math.max(1, ms);
-  } catch { return 0; }
-}
-
-async function startInternetMonitoring() {
-  clearInterval(_internetInterval);
-  _internetInterval = setInterval(async () => {
-    if (!currentUser || !isInMatch) { clearInterval(_internetInterval); return; }
-    const speed = await measureConnection();
-    // احفظ في عمود internet في system
-    await sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ internet: speed })
-    });
-    // حدّث أيقونة wifi الخاصة بي
-    updateWifiIcon('my-wifi-indicator', speed);
-  }, 5000);
-}
-
 function updateWifiIcon(elId, speed) {
   const el = document.getElementById(elId);
   if (!el) return;
@@ -1989,72 +1623,3 @@ function updateWifiIcon(elId, speed) {
   `;
   el.title = speed <= 0 ? 'لا يوجد اتصال' : `زمن الاستجابة: ${speed} ms`;
 }
-
-function startOppInternetWatcher() {
-  clearInterval(_oppInternetInterval);
-  if (!opponent || opponent.id === 'cpu') return;
-  let offlineSince = null;
-  let disconnectHandled = false;
-
-  _oppInternetInterval = setInterval(async () => {
-    if (!isInMatch || !opponent) { clearInterval(_oppInternetInterval); return; }
-    if (!_oppRow || !_rtSocket || _rtSocket.readyState !== WebSocket.OPEN) return;
-    const speed = _oppRow.internet;
-    if (speed === null || speed === undefined || speed === '') return; // لم يكتب الخصم قياسه بعد
-    const isOffline = (speed === 0 || speed > 5000);
-
-    if (isOffline) {
-      if (!offlineSince) offlineSince = Date.now();
-      const elapsed = Date.now() - offlineSince;
-
-      if (elapsed >= 3000 && !disconnectHandled) {
-        disconnectHandled = true;
-        _oppDisconnected = true;
-
-        playDisconnectSound();
-
-        // +3 نقاط للاعب الحالي
-        myMatchPts += 3;
-        const myPtsEl = document.getElementById('my-pts-m');
-        if (myPtsEl) myPtsEl.textContent = myMatchPts;
-
-        // -1 نقطة من الخصم (لا تقل عن 0)
-        oppMatchPts = Math.max(0, oppMatchPts - 1);
-        const oppPtsEl = document.getElementById('opp-pts-m');
-        if (oppPtsEl) oppPtsEl.textContent = oppMatchPts;
-
-        // رسالة واضحة
-        setStatus('📡 انقطع اتصال خصمك! حصلت على +3 نقاط 🎉', 'good');
-
-        // انتهاء المباراة بفوزك
-        setTimeout(() => {
-          if (isInMatch) endMatch('disconnect-win');
-        }, 2500);
-      } else if (!disconnectHandled) {
-        setStatus('📡 خصمك فقد الاتصال...', 'warn');
-      }
-    } else {
-      offlineSince = null;
-      disconnectHandled = false;
-      _oppDisconnected = false;
-    }
-  }, 1000); // كل ثانية للدقة
-}
-
-let _oppDisconnected = false;
-
-
-
-
-
-// ==================== RESYNC بعد إعادة اتصال Realtime ====================
-window.onRtResync = async function () {
-  if (!isInMatch || !opponent || !currentUser || opponent.id === 'cpu') return;
-  _oppLastBeat = Date.now();
-  try {
-    const r = await sbFetch(`/rest/v1/system?id=eq.${opponent.id}&select=*`, { method: 'GET' });
-    if (r && r[0]) onOppRowUpdate(r[0]);
-    const me = await sbFetch(`/rest/v1/system?id=eq.${currentUser.id}&select=end-result`, { method: 'GET' });
-    if (me && me[0] && me[0]['end-result'] && window._feedEndResult) window._feedEndResult(me[0]['end-result']);
-  } catch (e) {}
-};

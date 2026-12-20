@@ -206,18 +206,8 @@ function startTimeHeartbeat() {
   _webHeartbeatInterval = setInterval(_sendWebHeartbeat, 5000);
 }
 
-async function _sendTimeHeartbeat() {
-  if (!currentUser) { stopTimeHeartbeat(); return; }
-  // أرسل time فقط عندما يكون اللاعب في مباراة
-  if (!isInMatch) return;
-  const nowSecs = Math.floor(Date.now() / 1000);
-  try {
-    await sbFetch('/rest/v1/system?id=eq.' + currentUser.id, {
-      method: 'PATCH',
-      body: JSON.stringify({ time: nowSecs })
-    });
-  } catch(e) {}
-}
+// (عمود time لم يعد مستخدماً: حضور المباراة صار عبر جدول matches)
+async function _sendTimeHeartbeat() { /* no-op */ }
 
 async function _sendWebHeartbeat() {
   if (!currentUser) return;

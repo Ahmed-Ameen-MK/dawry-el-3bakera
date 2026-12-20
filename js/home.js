@@ -1,6 +1,20 @@
 // ══ home.js — لوحة اللاعب: البحث عن خصم، الصدارة، الهدايا، المهام اليومية، التواصل ══
-// ==================== MATCHMAKING ====================
+// ==================== MATCHMAKING (Realtime — بدون استطلاع) ====================
+// matches_find_or_create: ينضم لغرفة انتظار موجودة أو ينشئ غرفة جديدة.
+// صاحب الغرفة يستلم UPDATE على صفه لحظة انضمام خصم (status: waiting → active) فلا حاجة لأي polling.
 const SEARCH_MAX = 60;
+let _searchRowId = null;
+
+function _resetSearchUI() {
+  document.getElementById('searching-anim').classList.remove('show');
+  document.getElementById('play-btn').disabled = false;
+  document.getElementById('cancel-btn').style.display = 'none';
+  const offBtn = document.getElementById('offline-mode-btn');
+  if (offBtn) offBtn.style.display = 'none';
+  document.getElementById('search-countdown-num').textContent = SEARCH_MAX;
+  document.getElementById('search-bar-fill').style.width = '100%';
+  document.getElementById('search-text').textContent = 'جاري البحث عن خصم...';
+}
 
 async function startSearch() {
   if (!currentUser) return;
@@ -8,31 +22,27 @@ async function startSearch() {
   document.getElementById('searching-anim').classList.add('show');
   document.getElementById('cancel-btn').style.display = '';
   document.getElementById('search-msg').innerHTML = '';
+  document.getElementById('search-text').textContent = 'جاري البحث عن خصم...';
 
-  // ── إعادة ضبط نقاط المباراة (points) إلى 0 عند بدء البحث ──
-  await sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, {
-    method: 'PATCH',
-    body: JSON.stringify({ match: 'searching', points: 0 })
-  });
+  MxApi.init(currentUser.id, { row: onSearchRow });
+  const r = await MxApi.findOrCreate(currentUser);
+  if (!r.ok || !r.row || !r.row.id) {
+    _resetSearchUI();
+    document.getElementById('search-msg').innerHTML = '<div class="msg error"><i class="fa-solid fa-triangle-exclamation" style="margin-left:6px"></i>تعذّر البدء، تحقق من الاتصال وحاول مرة أخرى</div>';
+    return;
+  }
+  if (r.row.status === 'active') { startMatch(r.row); return; }   // انضممت لغرفة جاهزة (أو استأنفت مباراة جارية)
 
-  // ── Realtime: استمع لتغيير حقل match في صفي ──
-  rtSubscribe('match-listen', `id=eq.${currentUser.id}`, async (record) => {
-    const newMatch = record?.match;
-    if (!newMatch || newMatch === 'searching' || newMatch === 'off') return;
-    // وجدنا خصماً!
-    clearInterval(searchTimerInterval);
-    clearInterval(searchPollInterval);
-    rtUnsubscribe('match-listen');
-    const opp = await sbFetch(`/rest/v1/system?id=eq.${newMatch}&select=id,name,country,points,level,avatar_url`, { method: 'GET' });
-    if (opp && opp[0]) startMatch(opp[0]);
-  });
+  _searchRowId = r.row.id;
+  MxApi.attach(r.row.id);          // Realtime على صف الغرفة: يصلني التحديث عندما ينضم خصم
 
   // countdown
   let timeLeft = SEARCH_MAX;
   document.getElementById('search-countdown-num').textContent = timeLeft;
   document.getElementById('search-bar-fill').style.width = '100%';
 
-  searchTimerInterval = setInterval(() => {
+  clearInterval(searchTimerInterval);
+  searchTimerInterval = setInterval(async () => {
     timeLeft--;
     document.getElementById('search-countdown-num').textContent = timeLeft;
     document.getElementById('search-bar-fill').style.width = (timeLeft / SEARCH_MAX * 100) + '%';
@@ -44,92 +54,60 @@ async function startSearch() {
 
     if (timeLeft <= 0) {
       clearInterval(searchTimerInterval);
-      clearInterval(searchPollInterval);
-      rtUnsubscribe('match-listen');
-      if (currentUser) sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, { method: 'PATCH', body: JSON.stringify({ match: 'off' }) });
-      document.getElementById('searching-anim').classList.remove('show');
-      document.getElementById('play-btn').disabled = false;
-      document.getElementById('cancel-btn').style.display = 'none';
-      const offBtn = document.getElementById('offline-mode-btn');
-      if (offBtn) offBtn.style.display = 'none';
-      document.getElementById('search-countdown-num').textContent = SEARCH_MAX;
-      document.getElementById('search-bar-fill').style.width = '100%';
-      document.getElementById('search-text').textContent = 'جاري البحث عن خصم...';
+      const found = await _stopSearch();
+      if (found) { startMatch(found); return; }      // انضم خصم في آخر لحظة
+      _resetSearchUI();
       document.getElementById('search-msg').innerHTML = '<div class="msg error"><i class="fa-solid fa-clock" style="margin-left:6px"></i>انتهى وقت البحث، حاول مرة أخرى</div>';
     }
   }, 1000);
-
-  // polling خفيف كل 4 ثوانٍ فقط للتزاوج (اللاعب الأول يُعيِّن الخصم لكليهما)
-  const countEl = document.getElementById('search-text');
-  searchPollInterval = setInterval(async () => {
-    countEl.textContent = 'جاري البحث عن خصم...';
-    await matchMake();
-  }, 4000);
 }
 
-async function matchMake() {
-  // أولاً: تحقق من حالتي في قاعدة البيانات مباشرةً
-  const meData = await sbFetch(`/rest/v1/system?id=eq.${currentUser.id}&select=match`, { method: 'GET' });
-  if (!meData || !meData[0]) return;
-
-  const myMatchVal = meData[0].match;
-
-  // إذا تغيّر حقل match إلى معرّف خصم (ليس searching وليس off) → ابدأ المباراة فوراً
-  if (myMatchVal && myMatchVal !== 'searching' && myMatchVal !== 'off') {
-    clearInterval(searchPollInterval);
+// وصلني تحديث على صف غرفتي
+function onSearchRow(row) {
+  if (!row || !_searchRowId || row.id !== _searchRowId) return;
+  if (row.status === 'active') {
     clearInterval(searchTimerInterval);
-    const oppId = myMatchVal;
-    const opp = await sbFetch(`/rest/v1/system?id=eq.${oppId}&select=id,name,country,points,level,avatar_url`, { method: 'GET' });
-    if (opp && opp[0]) startMatch(opp[0]);
-    return;
+    _searchRowId = null;
+    MxApi.detach();
+    startMatch(row);
+  } else if (row.status === 'finished') {
+    clearInterval(searchTimerInterval);
+    _searchRowId = null;
+    MxApi.detach();
+    _resetSearchUI();
   }
-
-  // ما زلت searching → تحقق من قائمة المنتظرين وحاول التزاوج
-  const searchers = await sbFetch(`/rest/v1/system?match=eq.searching&select=id,name,country,points,level,avatar_url&order=id.asc`, { method: 'GET' });
-  if (!searchers) return;
-  const myIdx = searchers.findIndex(u => u.id === currentUser.id);
-  if (myIdx === -1 || myIdx % 2 !== 0) return; // انتظر دورك أو لست في قائمة
-
-  const partner = searchers[myIdx + 1];
-  if (!partner) return;
-
-  // أنا الطرف الزوجي → أُعيِّن الخصم لكلينا
-  clearInterval(searchPollInterval);
-  clearInterval(searchTimerInterval);
-  await sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, { method: 'PATCH', body: JSON.stringify({ match: String(partner.id) }) });
-  await sbFetch(`/rest/v1/system?id=eq.${partner.id}`, { method: 'PATCH', body: JSON.stringify({ match: String(currentUser.id) }) });
-  startMatch(partner);
 }
 
+// يلغي الغرفة؛ لو كان خصم قد انضم قبل الإلغاء يرجع صف المباراة الجاهزة
+async function _stopSearch() {
+  const id = _searchRowId;
+  _searchRowId = null;
+  MxApi.detach();
+  if (!id) return null;
+  const r = await MxApi.cancelSearch(id);
+  return (r.ok && r.row && r.row.status === 'active') ? r.row : null;
+}
 
 async function cancelSearch() {
-  clearInterval(searchPollInterval);
   clearInterval(searchTimerInterval);
-  rtUnsubscribe('match-listen');
-  if (currentUser) {
-    await sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, { method: 'PATCH', body: JSON.stringify({ match: 'off' }) });
-  }
-  document.getElementById('searching-anim').classList.remove('show');
-  document.getElementById('play-btn').disabled = false;
-  document.getElementById('cancel-btn').style.display = 'none';
-  const offlineBtnC = document.getElementById('offline-mode-btn');
-  if (offlineBtnC) offlineBtnC.style.display = 'none';
-  document.getElementById('search-countdown-num').textContent = SEARCH_MAX;
-  document.getElementById('search-bar-fill').style.width = '100%';
+  const found = await _stopSearch();
+  if (found) { startMatch(found); return; }
+  _resetSearchUI();
 }
 
+// إغلاق الصفحة أثناء البحث → ألغِ الغرفة حتى لا يُقرَن بك أحد وأنت غير موجود
+window.addEventListener('pagehide', () => {
+  if (_searchRowId) MxApi.cancelSearchKeepalive(_searchRowId);
+});
 
-
-// ── الانتقال لصفحة المباراة المنفصلة ──
-function startMatch(opp) {
-  try { sessionStorage.setItem('genius_match', JSON.stringify({ mode: 'online', opp, ts: Date.now() })); } catch(e) {}
+// ── الانتقال لصفحة المباراة المنفصلة (الصفحة تقرأ صف المباراة من جدول matches) ──
+function startMatch(row) {
+  try { sessionStorage.setItem('genius_match', JSON.stringify({ mode: 'online', row_id: row.id, ts: Date.now() })); } catch(e) {}
   location.href = '/match';
 }
-function startOfflineMatch() {
-  clearInterval(searchPollInterval);
+async function startOfflineMatch() {
   clearInterval(searchTimerInterval);
-  rtUnsubscribe('match-listen');
-  if (currentUser) sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, { method: 'PATCH', body: JSON.stringify({ match: 'off' }) });
+  await _stopSearch();
   try { sessionStorage.setItem('genius_match', JSON.stringify({ mode: 'offline', ts: Date.now() })); } catch(e) {}
   location.href = '/match';
 }
@@ -189,21 +167,11 @@ async function fetchLiveStats() {
     const since = new Date(Date.now() - 12000).toISOString();
     const [onlineRes, matchRes] = await Promise.all([
       sbFetch(`/rest/v1/system?time-in-web=gte.${encodeURIComponent(since)}&select=id`, { method: 'GET' }),
-      sbFetch('/rest/v1/system?match=not.is.null&select=id,match', { method: 'GET' })
+      sbFetch('/rest/v1/matches?status=eq.active&select=id', { method: 'GET' })
     ]);
 
     const onlineCount = Array.isArray(onlineRes) ? onlineRes.length : 0;
-
-    // Active matches: rows where match column has an opponent player id
-    let activeMatchIds = new Set();
-    if (Array.isArray(matchRes)) {
-      matchRes.forEach(row => {
-        if (row.match && String(row.match).trim() !== '') {
-          activeMatchIds.add(row.match);
-        }
-      });
-    }
-    const activeMatches = Math.floor(activeMatchIds.size);
+    const activeMatches = Array.isArray(matchRes) ? matchRes.length : 0;
 
     updateLiveStatsPills(onlineCount, activeMatches);
   } catch(e) {
