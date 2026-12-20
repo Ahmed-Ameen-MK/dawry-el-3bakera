@@ -51,7 +51,11 @@
       <div class="player-avatar" id="lobby-avatar">?</div>
       <div class="player-info">
         <div class="player-name" id="lobby-name">—</div>
-        <div class="player-pts"><i class="fa-solid fa-ranking-star" style="font-size:10px;margin-left:3px"></i> <span id="lobby-pts">0</span> نقطة صدارة</div>
+        <div class="player-pts">
+          <i class="fa-solid fa-ranking-star" style="font-size:10px;margin-left:3px"></i> <span id="lobby-pts">0</span> نقطة صدارة
+          <span class="pts-sep">·</span>
+          <i class="fa-solid fa-coins" style="font-size:10px;margin-left:3px;color:var(--gold)"></i> <span id="lobby-coin">0</span> كوين
+        </div>
       </div>
     </div>
 
@@ -73,10 +77,12 @@
       </div>
       <div class="rule-item">
         <i class="fa-solid fa-ranking-star"></i>
-        <div class="rule-title">+2 / −2 نقطة</div>
-        <div class="rule-sub">فوز +2 صدارة، خسارة −2</div>
+        <div class="rule-title">+3 نقاط و +10 كوين</div>
+        <div class="rule-sub">الفوز بالمباراة · الخسارة −2 نقطة</div>
       </div>
     </div>
+
+    <div class="lobby-history" id="lobby-history" style="display:none"></div>
   </div>
 </div>
 
@@ -135,6 +141,8 @@
       <span class="turn-timer" id="g-turn-timer">10</span>
     </div>
 
+    <div class="conn-line ok" id="g-conn"></div>
+
     <!-- Board -->
     <div class="board-wrap">
       <div class="board" id="xo-board">
@@ -156,48 +164,57 @@
     <!-- Opponent left -->
     <div class="opp-left" id="g-opp-left" style="display:none">
       <i class="fa-solid fa-person-walking-arrow-right"></i>
-      <h3>غادر الخصم المباراة</h3>
-      <p>فزت بسبب انسحاب الخصم</p>
+      <h3 id="g-left-title">غادر الخصم المباراة</h3>
+      <p id="g-left-sub">فزت بسبب انسحاب الخصم</p>
     </div>
 
   </div>
 </div>
 
-<!-- SCREEN: RESULT -->
-<div class="screen" id="screen-result">
-  <div class="container">
-    <div class="result-wrap">
-      <div class="result-icon" id="r-icon"><i class="fa-solid fa-trophy"></i></div>
-      <div class="result-title" id="r-title">فزت!</div>
-      <div class="result-sub" id="r-sub">لعبت بشكل رائع</div>
-      <div class="pts-change" id="r-pts"><i class="fa-solid fa-ranking-star"></i> +2 نقطة صدارة</div>
-      <div class="score-summary">
-        <div class="ss-item">
-          <div class="ss-num x" id="r-my-score">0</div>
-          <div class="ss-label" id="r-my-name">أنا</div>
-        </div>
-        <div class="ss-div"></div>
-        <div class="ss-item">
-          <div class="ss-num" style="color:var(--ink3)">:</div>
-        </div>
-        <div class="ss-div"></div>
-        <div class="ss-item">
-          <div class="ss-num o" id="r-opp-score">0</div>
-          <div class="ss-label" id="r-opp-name">الخصم</div>
-        </div>
+<!-- RESULT SCREEN (نفس تصميم matches / chess) -->
+<div id="result-screen">
+  <div class="rs-header" id="rs-header">
+    <div class="rs-header-bg"><div class="rs-header-burst" id="rs-header-burst"></div></div>
+    <div class="rs-title" id="rs-title">النصر</div>
+    <div class="rs-sub" id="rs-reason"></div>
+  </div>
+  <div class="rs-body">
+    <div class="rs-card">
+      <div class="rs-card-label">العملات</div>
+      <div class="rs-card-value">
+        <img src="/coin.png" alt="" onerror="this.outerHTML='🪙'">
+        <span id="rs-coin-val">0</span>
+        <i id="rs-coin-arr" class="fa-solid fa-arrow-up rs-arr-up"></i>
       </div>
-      <div>
-        <button class="btn-back" onclick="goLobby()">
-          <i class="fa-solid fa-house"></i>
-        </button>
-        <button class="btn-play-again" onclick="goLobby(); setTimeout(startSearch,200)">
-          <i class="fa-solid fa-rotate-right"></i> العب مجدداً
-        </button>
+    </div>
+    <div class="rs-card">
+      <div class="rs-card-label">نقاط الصدارة</div>
+      <div class="rs-card-value">
+        <i class="fa-solid fa-ranking-star rs-icon"></i>
+        <span id="rs-level-val">0</span>
+        <i id="rs-level-arr" class="fa-solid fa-arrow-up rs-arr-up"></i>
       </div>
+    </div>
+    <div class="rs-card">
+      <div class="rs-card-label">ترتيبك في الصدارة</div>
+      <div class="rs-lb-inner" id="rs-lb-content">
+        <div style="text-align:center;padding:14px;font-size:12px;color:rgba(255,255,255,0.4)">جاري التحميل...</div>
+      </div>
+    </div>
+  </div>
+  <div class="rs-footer">
+    <div id="res-note" class="rs-note hidden"></div>
+    <div class="rs-btns">
+      <button class="rs-continue-btn" onclick="goLobby()"><i class="fa-solid fa-arrow-left"></i> متابعة</button>
+      <button class="rs-continue-btn alt" onclick="playAgain()"><i class="fa-solid fa-rotate"></i> العب مجدداً</button>
     </div>
   </div>
 </div>
 
+<div id="xo-toast" class="xo-toast"></div>
+
+<script src="/js/core.js"></script>
+<script src="/js/xo-api.js"></script>
 <script src="/js/xo.js"></script>
 </body>
 </html>
