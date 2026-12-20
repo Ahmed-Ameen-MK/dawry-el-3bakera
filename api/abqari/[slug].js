@@ -74,7 +74,7 @@ export default async function handler(req, res) {
           awards = STORE_ITEMS.filter(item => row[item.key] == 1);
         }
 
-        // هل اللاعب في مباراة الآن؟ ← من جدولي matches و chess (status = active)
+        // هل اللاعب في مباراة الآن؟ ← من جداول matches و chess و xo (status = active)
         inMatch = await isPlayerInMatch(user.id);
       } else {
         error = 'لم يُعثر على هذا الحساب';
@@ -114,7 +114,7 @@ export default async function handler(req, res) {
   }));
 }
 
-// ── هل اللاعب داخل مباراة جارية؟ (جدول matches + جدول chess) ──
+// ── هل اللاعب داخل مباراة جارية؟ (جداول matches و chess و xo) ──
 async function isPlayerInMatch(uid) {
   const id = encodeURIComponent(uid);
   const check = async (url) => {
@@ -125,11 +125,12 @@ async function isPlayerInMatch(uid) {
       return Array.isArray(d) && d.length > 0;
     } catch (e) { return false; }
   };
-  const [inMatches, inChess] = await Promise.all([
+  const [inMatches, inChess, inXo] = await Promise.all([
     check(`${SB_URL}/rest/v1/matches?status=eq.active&or=(p1_id.eq.${id},p2_id.eq.${id})&select=id&limit=1`),
     check(`${SB_URL}/rest/v1/chess?status=eq.active&or=(white_id.eq.${id},black_id.eq.${id})&select=id&limit=1`),
+    check(`${SB_URL}/rest/v1/xo?status=eq.active&or=(p1_id.eq.${id},p2_id.eq.${id})&select=id&limit=1`),
   ]);
-  return inMatches || inChess;
+  return inMatches || inChess || inXo;
 }
 
 // ── معالجة الإجراءات (POST) ────────────────────────────────────
@@ -557,7 +558,7 @@ function renderProfile({ name, email, level, coin, country, avatar, initial, ran
   let statusDot = '';
   let statusBar = '';
 
-  const isInMatch = !!inMatch;  // من جدولي matches و chess
+  const isInMatch = !!inMatch;  // من جداول matches و chess و xo
   const isOnline  = webSecs   && (nowSecs - webSecs)   <= ONLINE_THRESHOLD;
 
   // النقطة
