@@ -6,7 +6,7 @@ const EXCLUSION_ITEM = {
   name: 'بطاقة الاستبعاد',
   section: 'أدوات المباراة',
   desc: 'استبعد اختياراً خاطئاً من بين الأربعة خيارات! يمنحك ×٣ استخدامات، ويمكن استخدامها ٣ مرات في السؤال الواحد.',
-  price: 5,
+  price: 15,
   img: '/store/exclusion.png',
   badge: 'مميز',
   badgeClass: 'badge-char',
@@ -19,7 +19,7 @@ const REPLACE_ITEM = {
   name: 'بطاقة استبدال السؤال',
   section: 'أدوات المباراة',
   desc: 'استبدل السؤال الحالي بسؤال جديد من قائمة الأسئلة. الوقت لا يُعاد! السؤال الجديد يُرى فقط من طرفك.',
-  price: 4,
+  price: 10,
   img: '/store/replace.png',
   badge: 'استبدال',
   badgeClass: 'badge-char',
@@ -32,7 +32,7 @@ const FLIP_ITEM = {
   name: 'بطاقة قلب السؤال',
   section: 'أدوات المباراة',
   desc: 'اقلب نص السؤال عند خصمك! تظهر الحروف معكوسة لديه فقط. تُزال تلقائياً بعد انتهاء السؤال.',
-  price: 3,
+  price: 17,
   img: '/store/flip.png',
   badge: 'فوضى',
   badgeClass: 'badge-legendary',
@@ -44,9 +44,9 @@ const TOOL_ITEMS = [EXCLUSION_ITEM, REPLACE_ITEM, FLIP_ITEM];
 // ── الجوائز الأربع ──
 const PRIZES = [
   { key:'p1', vid:'/store/prize1vid.mp4', name:'المخ الفضي', section:'جوائز الصدارة', desc:'جائزة نادرة تُكلِّل العباقرة الذين يتجاوزون المستوى الفضي.', price:150, img:'/store/p1.png', badge:'نادر', badgeClass:'badge-rare' },
-  { key:'p2', vid:'/store/prize2vid.mp4', name:'المخ الذهبي', section:'جوائز الصدارة', desc:'لقب ذهبي يُعلِن تفوقك على أغلب المنافسين في الدوري.', price:320, img:'/store/p2.png', badge:'ذهبي', badgeClass:'badge-rare' },
-  { key:'p3', vid:'/store/prize3vid.mp4', name:'كأس العباقرة', section:'ألقاب أسطورية', desc:'الكأس الأسطورية التي تمنح حاملها مكانة مرموقة في لوحة الصدارة.', price:1500, img:'/store/p3.png', badge:'أسطوري', badgeClass:'badge-legendary' },
-  { key:'p4', vid:'/store/prize4vid.mp4', name:'إمبراطور العباقرة', section:'ألقاب أسطورية', desc:'اللقب الأعلى. للعباقرة الحقيقيين الذين يسودون الدوري بلا منازع.', price:2000, img:'/store/p4.png', badge:'إمبراطور', badgeClass:'badge-legendary' }
+  { key:'p2', vid:'/store/prize2vid.mp4', name:'المخ الذهبي', section:'جوائز الصدارة', desc:'لقب ذهبي يُعلِن تفوقك على أغلب المنافسين في الدوري.', price:550, img:'/store/p2.png', badge:'ذهبي', badgeClass:'badge-rare' },
+  { key:'p3', vid:'/store/prize3vid.mp4', name:'كأس العباقرة', section:'ألقاب أسطورية', desc:'الكأس الأسطورية التي تمنح حاملها مكانة مرموقة في لوحة الصدارة.', price:2500, img:'/store/p3.png', badge:'أسطوري', badgeClass:'badge-legendary' },
+  { key:'p4', vid:'/store/prize4vid.mp4', name:'إمبراطور العباقرة', section:'ألقاب أسطورية', desc:'اللقب الأعلى. للعباقرة الحقيقيين الذين يسودون الدوري بلا منازع.', price:5000, img:'/store/p4.png', badge:'إمبراطور', badgeClass:'badge-legendary' }
 ];
 
 // ── الشخصيات: ديناميكية من جدول characters ──
@@ -64,6 +64,25 @@ function toStoreChar(c) {
 async function loadCharsFromDb() {
   const list = await loadCharacters();
   CHARS = list.map(toStoreChar);
+}
+
+// ── أدوات التنسيق والتسعير ──
+const fmt = n => Number(n || 0).toLocaleString('en-US');
+const coinImg = (cls = '') => `<img class="coin-ico ${cls}" src="/coin.png" alt="" onerror="this.outerHTML='🪙'">`;
+
+// السعر يتضاعف حسب ما يملكه المستخدم: أكثر من 3 → ×2 ، أكثر من 6 → ×4
+function priceMult(n) { return n > 6 ? 4 : n > 3 ? 2 : 1; }
+function ownedOf(item) {
+  if (PRIZES.includes(item)) return 0;           // الجوائز تُشترى مرة واحدة
+  return getCharCount(storeData, item.key);
+}
+function getPrice(item) { return item.price * priceMult(ownedOf(item)); }
+function priceHtml(item, prefix = '') {
+  const m = priceMult(ownedOf(item));
+  const extra = m > 1
+    ? `<span class="price-mult" title="السعر الأصلي ${fmt(item.price)}">×${m}</span>`
+    : '';
+  return `<div class="item-price">${prefix}${coinImg()}<span class="price-num">${fmt(getPrice(item))}</span>${extra}</div>`;
 }
 
 let storeData = null;
@@ -88,10 +107,10 @@ function renderBalance() {
     <div class="balance-card">
       <div>
         <div class="lbl">رصيدك من العملات</div>
-        <div class="pts"><i class="fa-solid fa-coins"></i> ${coins.toLocaleString('ar-EG')}</div>
+        <div class="pts">${coinImg('coin-lg')}<span>${fmt(coins)}</span></div>
         <div class="user-name">${currentUser.name || ''}</div>
       </div>
-      <i class="fa-solid fa-coins" style="font-size:32px;color:rgba(255,255,255,0.2)"></i>
+      <i class="fa-solid fa-wallet balance-wallet"></i>
     </div>`;
 }
 
@@ -108,7 +127,7 @@ function renderExclusion() {
   const coins = currentUser ? (currentUser.coin || 0) : 0;
   grid.innerHTML = TOOL_ITEMS.map(item => {
     const count = storeData ? (parseInt(storeData[item.key]) || 0) : 0;
-    const canAfford = coins >= item.price;
+    const canAfford = coins >= getPrice(item);
     const ownedSection = count > 0 ? `<div class="item-owned-count"><i class="fa-solid fa-circle-check"></i> لديك ${count} استخدام</div>` : '';
     let btnHtml = '';
     if (!currentUser) {
@@ -131,7 +150,7 @@ function renderExclusion() {
         <div class="item-name"><i class="fa-solid ${icon}" style="color:${iconColor};font-size:13px"></i> ${item.name}</div>
         <div class="item-desc">${item.desc}</div>
         ${ownedSection}
-        <div class="item-price"><i class="fa-solid fa-coins"></i> <span class="price-num">${item.price}</span> coin</div>
+        ${priceHtml(item)}
         ${btnHtml}
       </div>
     </div>`;
@@ -144,7 +163,7 @@ function renderPrizes() {
   const coins = currentUser ? (currentUser.coin || 0) : 0;
   grid.innerHTML = PRIZES.map(item => {
     const owned = storeData && storeData[item.key] == 1;
-    const canAfford = coins >= item.price;
+    const canAfford = coins >= getPrice(item);
     let btnHtml = '';
     if (owned) {
       btnHtml = `<button class="buy-btn already-owned"><i class="fa-solid fa-check-circle"></i> تمتلكها بالفعل</button>`;
@@ -165,7 +184,7 @@ function renderPrizes() {
       <div class="item-body">
         <div class="item-name">${item.name}</div>
         <div class="item-desc">${item.desc}</div>
-        <div class="item-price"><i class="fa-solid fa-coins"></i> <span class="price-num">${item.price.toLocaleString('ar-EG')}</span> coin</div>
+        ${priceHtml(item)}
         ${btnHtml}
       </div>
     </div>`;
@@ -178,7 +197,7 @@ function renderChars() {
   const coins = currentUser ? (currentUser.coin || 0) : 0;
   grid.innerHTML = CHARS.map(ch => {
     const count = getCharCount(storeData, ch.key);
-    const canAfford = coins >= ch.price;
+    const canAfford = coins >= getPrice(ch);
     const priceLabel = ch.priceType === 'upgrade'
       ? `<span style="font-size:11px;color:var(--blue);background:rgba(0,113,227,0.08);border:1px solid rgba(0,113,227,0.2);border-radius:12px;padding:1px 7px;margin-right:4px">ترقية</span>`
       : '';
@@ -208,7 +227,7 @@ function renderChars() {
         <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px">${propsHtml}</div>
         <div class="item-desc">${ch.desc}</div>
         ${ownedSection}
-        <div class="item-price">${priceLabel}<i class="fa-solid fa-coins"></i> <span class="price-num">${ch.price.toLocaleString('ar-EG')}</span> coin</div>
+        ${priceHtml(ch, priceLabel)}
         ${btnHtml}
       </div>
     </div>`;
@@ -275,9 +294,10 @@ function openConfirm(key, isChar, type) {
   document.getElementById('modal-item-sub').textContent = (isChar || pendingType === 'exclusion')
     ? 'سيتم إضافة 3 استخدامات لهذه البطاقة.'
     : 'هل أنت متأكد من شراء هذه الجائزة؟';
-  document.getElementById('modal-before').textContent = `${coins.toLocaleString('ar-EG')} 🪙`;
-  document.getElementById('modal-after').textContent = `${(coins - item.price).toLocaleString('ar-EG')} 🪙`;
-  document.getElementById('modal-cost').textContent = `${item.price.toLocaleString('ar-EG')} 🪙`;
+  const price = getPrice(item);
+  document.getElementById('modal-before').innerHTML = `${coinImg()} ${fmt(coins)}`;
+  document.getElementById('modal-after').innerHTML = `${coinImg()} ${fmt(coins - price)}`;
+  document.getElementById('modal-cost').textContent = fmt(price);
   document.getElementById('modal-confirm').classList.add('show');
 }
 
@@ -292,13 +312,14 @@ async function confirmPurchase() {
   const item = pendingItem;
   const isChar = pendingIsChar;
   const coins = currentUser.coin || 0;
-  if (coins < item.price) { showToast('عملات غير كافية!', true); closeModal(); return; }
+  const price = getPrice(item);   // السعر المتضاعف حسب ما يملكه المستخدم الآن
+  if (coins < price) { showToast('عملات غير كافية!', true); closeModal(); return; }
 
   const btn = document.getElementById('modal-confirm-btn');
   btn.disabled = true;
   btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جاري الشراء...';
 
-  const newCoins = coins - item.price;
+  const newCoins = coins - price;
 
   // 1) خصم العملات من جدول system
   await sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, {
