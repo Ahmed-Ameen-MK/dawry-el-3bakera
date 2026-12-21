@@ -10,15 +10,14 @@
 // }
 
 // ══════════════ إعدادات المكافآت (عدّل الأرقام من هنا) ══════════════
-const DAILY_COIN = 10;                       // أيام 1–6 من الدورة
-const DAY7_REWARD = { level: 10 };           // اليوم 7 من الدورة (الصندوق)
+const DAILY_COIN = 10;                       // مكافأة كل يوم عادي
+const CHEST_REWARD = { level: 10 };          // الأيام 7 و14 و21 و28 من الشهر (صندوق)
 const MILESTONES = [                         // أيام التسجيل داخل الشهر الواحد
-  { id: 'm10',   days: 10,     title: 'مكافأة 10 أيام',  reward: { level: 50 },             label: '+50 نقطة صدارة' },
-  { id: 'm15',   days: 15,     title: 'مكافأة 15 يوماً', reward: { coin: 500 },             label: '500 كوينز' },
-  { id: 'm20',   days: 20,     title: 'مكافأة 20 يوماً', reward: { chest: true },           label: 'صندوق مفاجآت' },
-  { id: 'mfull', days: 'full', title: 'مكافأة الشهر',    reward: { coin: 1000, level: 100 }, label: 'صندوق الأبطال', grand: true }
+  { id: 'm10',   days: 10,     title: 'مكافأة 10 أيام',  reward: { level: 50 },             label: '+50 نقطة صدارة', icon: 'gift' },
+  { id: 'm15',   days: 15,     title: 'مكافأة 15 يوماً', reward: { coin: 500 },             label: '500 كوينز', icon: 'gift' },
+  { id: 'm20',   days: 20,     title: 'مكافأة 20 يوماً', reward: { chest: true },           label: 'صندوق مفاجآت', icon: 'chest' },
+  { id: 'mfull', days: 'full', title: 'مكافأة الشهر',    reward: { coin: 1000, level: 100 }, label: 'صندوق الأبطال', icon: 'chest', grand: true }
 ];
-const CYCLE = 7;
 const LOG_MAX = 15;
 const TZ = 'Africa/Cairo';
 
@@ -33,7 +32,7 @@ const CHAR_NAMES = ['كودي','كونان','غاكوسي','ساكورا','دو�
 const fmt = n => Number(n || 0).toLocaleString('en-US');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 const coinImg = () => `<img src="/coin.png" alt="" onerror="this.outerHTML='🪙'">`;
-const boxImg = open => `<img src="/store/${open ? 'opened' : 'closed'}-box.png" alt="" onerror="this.outerHTML='<span class=&quot;emo&quot;>${open ? '💰' : '🎁'}</span>'">`;
+const boxImg = open => `<img src="/store/${open ? 'opened' : 'closed'}-box.png" alt="" onerror="this.outerHTML='<span class=&quot;emo&quot;>${open ? '💰' : '📦'}</span>'">`;
 const $ = id => document.getElementById(id);
 
 function cairoParts(date) {
@@ -84,13 +83,9 @@ function calcStreak(cal, today) {
   return { streak: n, todayDone };
 }
 
-// موضع اليوم داخل دورة الأيام السبعة
-function cycleInfo(streak, todayDone) {
-  const doneSlots = todayDone ? ((streak - 1) % CYCLE) + 1 : (streak % CYCLE);
-  const todaySlot = todayDone ? doneSlots : doneSlots + 1;
-  return { doneSlots, todaySlot };
-}
-const slotReward = slot => slot === CYCLE ? { ...DAY7_REWARD } : { coin: DAILY_COIN };
+// مكافأة اليوم تعتمد على رقم اليوم في الشهر: 7/14/21/28 صندوق، وغيرها كوينز
+const isChestDay = d => d % 7 === 0;
+const dayReward = d => isChestDay(d) ? { ...CHEST_REWARD } : { coin: DAILY_COIN };
 
 function milestoneNeed(m, today) { return m.days === 'full' ? daysInMonth(today.y, today.m) : m.days; }
 
@@ -196,35 +191,43 @@ function renderHero() {
 
 function renderWeek() {
   const track = $('week-track');
-  const { streak, todayDone } = user ? calcStreak(cal, today) : { streak: 0, todayDone: false };
-  const { doneSlots, todaySlot } = cycleInfo(streak, todayDone);
+  const total = daysInMonth(today.y, today.m);
+  const doneDays = user ? (cal[monthKey(today.y, today.m)] || []) : [];
   let html = '';
-  for (let i = 1; i <= CYCLE; i++) {
-    const rw = slotReward(i);
+  for (let d = 1; d <= total; d++) {
+    const rw = dayReward(d);
     const rwHtml = rw.coin
       ? `<span>+${fmt(rw.coin)}</span>${coinImg()}`
       : `<span>+${fmt(rw.level)} نقطة صدارة</span>`;
-    const isToday = i === todaySlot;
-    if (isToday && !todayDone) {
+    const done = doneDays.includes(d);
+    if (d === today.d && !done) {
       const btn = user
         ? `<button class="btn-checkin" id="btn-checkin" onclick="checkIn()"><i class="fa-regular fa-calendar-check"></i> سجل حضورك اليوم</button>`
         : `<button class="btn-checkin" onclick="location.href='/'"><i class="fa-solid fa-arrow-right-to-bracket"></i> سجّل الدخول</button>`;
       html += `<div class="day-card today" data-today="1">
-        <div class="d-title">اليوم ${i} <span>(اليوم)</span></div>
+        <div class="d-title">اليوم ${d} <span>(اليوم)</span></div>
         <div class="d-chest">${boxImg(true)}</div>
         <div class="d-rw">${rwHtml}</div>
         ${btn}
       </div>`;
-    } else if (i <= doneSlots) {
-      html += `<div class="day-card ${isToday ? 'done-today' : ''}" ${isToday ? 'data-today="1"' : ''}>
-        <div class="d-title">اليوم ${i}${isToday ? ' <span style="color:var(--o2)">(اليوم)</span>' : ''}</div>
+    } else if (done) {
+      const isT = d === today.d;
+      html += `<div class="day-card ${isT ? 'done-today' : ''}" ${isT ? 'data-today="1"' : ''}>
+        <div class="d-title">اليوم ${d}${isT ? ' <span style="color:var(--o2)">(اليوم)</span>' : ''}</div>
         <div class="d-check"><i class="fa-solid fa-check"></i></div>
         <div class="d-rw">${rwHtml}</div>
         <div class="d-state">تم التسجيل</div>
       </div>`;
+    } else if (d < today.d) {
+      html += `<div class="day-card missed">
+        <div class="d-title">اليوم ${d}</div>
+        <div class="d-check"><i class="fa-solid fa-xmark"></i></div>
+        <div class="d-rw">${rwHtml}</div>
+        <div class="d-state">فاتك</div>
+      </div>`;
     } else {
       html += `<div class="day-card future">
-        <div class="d-title">اليوم ${i}</div>
+        <div class="d-title">اليوم ${d}</div>
         <div class="d-check"><i class="fa-solid fa-lock"></i></div>
         <div class="d-rw">${rwHtml}</div>
         <div class="d-state">قادم</div>
@@ -233,9 +236,12 @@ function renderWeek() {
   }
   track.innerHTML = html;
 
-  // مرّر لبطاقة اليوم
-  const t = track.querySelector('[data-today]');
-  if (t) setTimeout(() => t.scrollIntoView({ inline: 'center', block: 'nearest' }), 50);
+  // مرّر داخل الشريط فقط لبطاقة اليوم (بدون تحريك الصفحة)
+  const t = track.querySelector('[data-today]') || track.children[Math.max(0, today.d - 1)];
+  if (t) setTimeout(() => {
+    const tr = track.getBoundingClientRect(), er = t.getBoundingClientRect();
+    track.scrollLeft += (er.left + er.width / 2) - (tr.left + tr.width / 2);
+  }, 60);
   updateArrow();
 }
 
@@ -266,7 +272,9 @@ function renderMilestones() {
     const rwLine = m.reward.coin && !m.reward.level
       ? `<div class="m-rw">${coinImg()}<span>${fmt(m.reward.coin)} كوينز</span></div>`
       : `<div class="m-rw">${esc(m.label)}</div>`;
-    const lock = (!isReady) ? `<span class="lock"><i class="fa-solid ${isClaimed ? 'fa-check' : 'fa-lock'}"></i></span>` : '';
+    const isChest = m.icon === 'chest';
+    const iconHtml = isChest ? boxImg(isReady || isClaimed) : '<span class="emo gift">🎁</span>';
+    const lock = (isChest && !isReady) ? `<span class="lock"><i class="fa-solid ${isClaimed ? 'fa-check' : 'fa-lock'}"></i></span>` : '';
     let foot;
     if (isClaimed) foot = `<div class="m-foot"><span><i class="fa-solid fa-circle-check"></i>تم الاستلام</span></div>`;
     else if (isReady) foot = `<button class="btn-claim" onclick="claimMilestone('${m.id}', this)"><i class="fa-solid fa-gift"></i> استلم المكافأة</button>`;
@@ -274,7 +282,7 @@ function renderMilestones() {
                  <div class="m-foot"><span><i class="fa-solid fa-lock"></i>مقفل</span><span>${count}/${need}</span></div>`;
     return `<div class="${cls}">
       <div class="mile-top">
-        <div class="mile-ico">${boxImg(isReady || isClaimed || !!m.grand)}${lock}</div>
+        <div class="mile-ico">${iconHtml}${lock}</div>
         <div>
           <h4>${esc(m.title)}</h4>
           ${sub ? `<div class="m-sub">${sub}</div>` : ''}
@@ -409,14 +417,12 @@ async function checkIn() {
 
   if (hasDay(cal, today)) { toast('سجّلت حضورك اليوم بالفعل'); busy = false; renderAll(); return; }
 
-  const { streak } = calcStreak(cal, today);               // السلسلة قبل تسجيل اليوم
-  const slot = (streak % CYCLE) + 1;
-  const reward = slotReward(slot);
+  const reward = dayReward(today.d);
 
   const next = cloneCal(cal);
   const key = monthKey(today.y, today.m);
   next[key] = (next[key] || []).concat(today.d).sort((a, b) => a - b);
-  next.log.push({ d: dateStr(today), k: 'daily', n: slot === CYCLE ? 'صندوق اليوم السابع' : `حضور اليوم ${slot}`, coin: reward.coin || 0, level: reward.level || 0 });
+  next.log.push({ d: dateStr(today), k: 'daily', n: isChestDay(today.d) ? `صندوق يوم ${today.d}` : `حضور يوم ${today.d}`, coin: reward.coin || 0, level: reward.level || 0 });
 
   const ok = await commit(next, reward);
   busy = false;
@@ -424,7 +430,7 @@ async function checkIn() {
 
   renderAll();
   loadHeroes();
-  showReward({ title: slot === CYCLE ? '🎉 صندوق اليوم السابع!' : 'تم تسجيل حضورك!', big: slot === CYCLE, items: rewardItems(reward) });
+  showReward({ title: isChestDay(today.d) ? `🎉 صندوق يوم ${today.d}!` : 'تم تسجيل حضورك!', big: isChestDay(today.d), items: rewardItems(reward) });
 }
 
 // ── استلام مكافأة الشهر ──
