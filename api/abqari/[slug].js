@@ -46,7 +46,7 @@ export default async function handler(req, res) {
 
       // البحث بالاسم (case-insensitive)
       const userRes = await fetch(
-        `${SB_URL}/rest/v1/system?name=ilike.${encodeURIComponent(nameFromSlug)}&select=id,name,email,points,level,coin,country,like,dislike,avatar_url,time-in-web`,
+        `${SB_URL}/rest/v1/system?name=ilike.${encodeURIComponent(nameFromSlug)}&select=id,name,email,level,coin,country,like,dislike,avatar_url,time-in-web`,
         { headers: SB_HEADERS }
       );
       const userData = await userRes.json();
