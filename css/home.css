@@ -451,29 +451,6 @@ input, textarea {
 .contact-fab-btn:focus-visible { outline: none; }
 .contact-fab-btn:hover { background: var(--blue-hover); transform: scale(1.08); }
 .contact-fab-btn.open { background: var(--ink); }
-.cal-fab-btn {
-    display: flex; align-items: center; justify-content: center;
-    width: 56px; height: 56px; border-radius: 50%;
-    background: var(--blue);
-    color: #fff; font-size: 20px;
-    box-shadow: 0 4px 20px rgba(108,76,255,0.4);
-    text-decoration: none;
-    transition: all 0.2s;
-    margin-bottom: 10px;
-    position: relative;
-  }
-.cal-fab-btn:hover { background: var(--blue-hover); transform: scale(1.08); box-shadow: 0 4px 20px rgba(108,76,255,0.4); }
-.cal-fab-btn::after {
-    content: 'تقويمي';
-    position: absolute; right: calc(100% + 10px);
-    background: rgba(0,0,0,0.75); color: #fff;
-    font-family: 'Cairo', sans-serif;
-    font-size: 11px; font-weight: 600; white-space: nowrap;
-    padding: 4px 10px; border-radius: 8px;
-    opacity: 0; pointer-events: none;
-    transition: opacity 0.2s;
-  }
-.cal-fab-btn:hover::after { opacity: 1; }
 .contact-fab-popup {
     position: absolute;
     bottom: 68px; left: 0;
@@ -1066,3 +1043,16 @@ input, textarea {
     color: #fff;
   }
 .mini-lb-card { display: none; }
+
+/* ── بطاقة التسجيل اليومي (تحت الألعاب) ── */
+.daily-checkin-card{grid-column:1/-1;display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:var(--radius);text-decoration:none;color:#fff;background:linear-gradient(135deg,#ff9a3c 0%,#ff6a2b 55%,#f0431f 100%);box-shadow:0 6px 22px rgba(255,106,43,.35);position:relative;overflow:hidden;transition:transform .2s,box-shadow .2s}
+.daily-checkin-card:hover{transform:translateY(-2px);box-shadow:0 10px 28px rgba(255,106,43,.45)}
+.daily-checkin-card::after{content:'';position:absolute;inset:0;background:radial-gradient(circle at 90% 0%,rgba(255,255,255,.28),transparent 55%);pointer-events:none}
+.dc-flame{width:48px;height:48px;border-radius:14px;background:rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center;font-size:24px;color:#fff3c4;flex-shrink:0;animation:dcFlicker 1.6s ease-in-out infinite}
+@keyframes dcFlicker{0%,100%{transform:scale(1) rotate(-2deg)}50%{transform:scale(1.1) rotate(3deg)}}
+.dc-text{text-align:right;display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.dc-title{font-size:19px;font-weight:800}
+.dc-sub{font-size:12px;opacity:.9;line-height:1.5}
+.dc-chip{background:#fff;color:#e8501a;font-size:12px;font-weight:800;border-radius:20px;padding:6px 12px;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;flex-shrink:0;position:relative;z-index:1}
+.dc-chip.done{background:rgba(255,255,255,.25);color:#fff}
+@media(max-width:520px){.daily-checkin-card{padding:12px 12px;gap:10px}.dc-title{font-size:16px}.dc-sub{display:none}.dc-flame{width:40px;height:40px;font-size:20px}}
