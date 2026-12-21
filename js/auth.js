@@ -41,7 +41,7 @@ async function doRegister() {
   const res = await sbFetch('/rest/v1/system', {
     method: 'POST',
     headers: { 'Prefer': 'return=representation' },
-    body: JSON.stringify({ id: newId, name, email, password: pass, country, status: 'user', points: 0 })
+    body: JSON.stringify({ id: newId, name, email, password: pass, country, status: 'user' })
   });
   if (res && res[0] && res[0].id) {
     showMsg(msgEl, 'تم إنشاء الحساب بنجاح!', 'success');
@@ -218,8 +218,7 @@ async function handleGoogleCallback(preToken) {
     email: email,
     password: 'google-oauth',
     country,
-    avatar_url: googleAvatar,
-    points: 0
+    avatar_url: googleAvatar
   };
   const created = await sbFetch('/rest/v1/system', {
     method: 'POST',
@@ -281,8 +280,7 @@ async function handleGithubCallback(accessToken) {
     email: email,
     password: 'github-oauth',
     country,
-    avatar_url: githubAvatar,
-    points: 0
+    avatar_url: githubAvatar
   };
   const created = await sbFetch('/rest/v1/system', {
     method: 'POST',
