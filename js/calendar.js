@@ -1,595 +1,501 @@
-// calendar.js — مستخرج من calendar.html
+// calendar.js — التسجيل اليومي
+// يعتمد على core.js (sbFetch / SB_URL / currentUser)
+//
+// شكل العمود system.calendar (jsonb):
+// {
+//   "december-2026": [1,2,3,5,8],        ← أيام التسجيل في كل شهر
+//   "january-2027":  [1],
+//   "rewards": { "december-2026": ["m10","m15"] },   ← مكافآت الشهر المستلمة
+//   "log": [ { "d":"2026-12-21", "n":"حضور اليوم", "coin":10, "level":0, "t":"" } ]   ← آخر المكافآت
+// }
 
-// ============================================================
-// CONFIG
-// ============================================================
-const SB_URL = 'https://spbbtsrabohqaspqzsph.supabase.co';
-const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNwYmJ0c3JhYm9ocWFzcHF6c3BoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgwNTk4ODEsImV4cCI6MjA5MzYzNTg4MX0.SfgtGV2RpvmpthbR9D036bXWJZdBkDQFrUJbqsOjHsI';
-const SB_HEADERS = {
-  'apikey': SB_KEY,
-  'Authorization': 'Bearer ' + SB_KEY,
-  'Content-Type': 'application/json',
-  'Prefer': 'return=representation'
-};
+// ══════════════ إعدادات المكافآت (عدّل الأرقام من هنا) ══════════════
+const DAILY_COIN = 10;                       // أيام 1–6 من الدورة
+const DAY7_REWARD = { level: 10 };           // اليوم 7 من الدورة (الصندوق)
+const MILESTONES = [                         // أيام التسجيل داخل الشهر الواحد
+  { id: 'm10',   days: 10,     title: 'مكافأة 10 أيام',  reward: { level: 50 },             label: '+50 نقطة صدارة' },
+  { id: 'm15',   days: 15,     title: 'مكافأة 15 يوماً', reward: { coin: 500 },             label: '500 كوينز' },
+  { id: 'm20',   days: 20,     title: 'مكافأة 20 يوماً', reward: { chest: true },           label: 'صندوق مفاجآت' },
+  { id: 'mfull', days: 'full', title: 'مكافأة الشهر',    reward: { coin: 1000, level: 100 }, label: 'صندوق الأبطال', grand: true }
+];
+const CYCLE = 7;
+const LOG_MAX = 15;
+const TZ = 'Africa/Cairo';
 
-async function sbFetch(path, opts = {}) {
-  try {
-    const res = await fetch(SB_URL + path, {
-      ...opts, headers: { ...SB_HEADERS, ...(opts.headers||{}) }
-    });
-    const text = await res.text();
-    try { return JSON.parse(text); } catch { return null; }
-  } catch { return null; }
+const MONTH_KEYS = ['january','february','march','april','may','june','july','august','september','october','november','december'];
+const MONTH_AR   = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+const TOOL_KEYS  = ['exclusion','replace','flip'];
+const TOOL_NAMES = { exclusion:'بطاقة الاستبعاد', replace:'بطاقة استبدال السؤال', flip:'بطاقة قلب السؤال' };
+const CHAR_KEYS  = ['cody','conan','gakusei','sakura','duo','einstein'];
+const CHAR_NAMES = ['كودي','كونان','غاكوسي','ساكورا','دوو','أينشتاين'];
+
+// ══════════════ أدوات ══════════════
+const fmt = n => Number(n || 0).toLocaleString('en-US');
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const coinImg = () => `<img src="/coin.png" alt="" onerror="this.outerHTML='🪙'">`;
+const boxImg = open => `<img src="/store/${open ? 'opened' : 'closed'}-box.png" alt="" onerror="this.outerHTML='<span class=&quot;emo&quot;>${open ? '💰' : '🎁'}</span>'">`;
+const $ = id => document.getElementById(id);
+
+function cairoParts(date) {
+  const p = new Intl.DateTimeFormat('en-US', { timeZone: TZ, year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(date);
+  const g = t => parseInt(p.find(x => x.type === t).value, 10);
+  return { y: g('year'), m: g('month'), d: g('day') };
+}
+const monthKey = (y, m) => MONTH_KEYS[m - 1] + '-' + y;
+const daysInMonth = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+const pad = n => String(n).padStart(2, '0');
+function shiftDay(t, k) {
+  const dt = new Date(Date.UTC(t.y, t.m - 1, t.d - k));
+  return { y: dt.getUTCFullYear(), m: dt.getUTCMonth() + 1, d: dt.getUTCDate() };
 }
 
-// أسماء الشخصيات للجوائز
-const CHARS_NAMES = ['كودي','كونان','غاكوسي','ساكورا','دوو','أينشتاين'];
-const CHARS_KEYS  = ['cody','conan','gakusei','sakura','duo','einstein'];
-const TOOL_KEYS   = ['exclusion','replace','flip'];
-const TOOL_NAMES  = {exclusion:'بطاقة الاستبعاد', replace:'بطاقة استبدال السؤال', flip:'بطاقة قلب السؤال'};
-
-// ألوان عشوائية جذابة لمربعات الأيام
-const DAY_COLORS = [
-  'linear-gradient(135deg,#10b981,#059669)',
-  'linear-gradient(135deg,#3b82f6,#6366f1)',
-  'linear-gradient(135deg,#8b5cf6,#a855f7)',
-  'linear-gradient(135deg,#ec4899,#ef4444)',
-  'linear-gradient(135deg,#f59e0b,#f97316)',
-  'linear-gradient(135deg,#06b6d4,#3b82f6)',
-  'linear-gradient(135deg,#84cc16,#22c55e)',
-  'linear-gradient(135deg,#f43f5e,#ec4899)',
-  'linear-gradient(135deg,#14b8a6,#06b6d4)',
-  'linear-gradient(135deg,#a855f7,#ec4899)',
-  'linear-gradient(135deg,#22d3ee,#6366f1)',
-  'linear-gradient(135deg,#fb923c,#f59e0b)',
-];
-
-// ============================================================
-// STATE
-// ============================================================
-let currentUser = null;
-let visitedDays = []; // أرقام الأيام من قاعدة البيانات
-let calStreak = 0;
-let giftClaimedToday = false;
-
-// ============================================================
-// INIT
-// ============================================================
-document.addEventListener('DOMContentLoaded', async () => {
-  generateStars();
-  generateLootBeams();
-
-  // تحميل المستخدم من localStorage
+// تاريخ اليوم: نحاول أخذه من ترويسة Date في رد Supabase (لا يتأثر بساعة الجهاز)، وإلا نستخدم ساعة الجهاز
+async function getToday() {
   try {
-    const saved = localStorage.getItem('genius_user');
-    if (saved) currentUser = JSON.parse(saved);
-  } catch {}
+    const r = await fetch(SB_URL + '/rest/v1/', { method: 'HEAD', headers: { apikey: SB_KEY } });
+    const h = r.headers.get('date');
+    if (h) { const d = new Date(h); if (!isNaN(d)) return cairoParts(d); }
+  } catch (e) {}
+  return cairoParts(new Date());
+}
 
-  if (currentUser) {
-    // تحديث البيانات من Supabase
-    const fresh = await sbFetch(`/rest/v1/system?id=eq.${currentUser.id}&select=*`);
-    if (fresh && fresh[0]) {
-      currentUser = fresh[0];
-      localStorage.setItem('genius_user', JSON.stringify(currentUser));
-    }
-    // سجّل اليوم
-    await recordTodayLogin();
-    // تحميل التقويم
-    parseVisitedDays();
-    renderSidebar();
-    renderCalendar();
-    checkGiftClaimed();
-  } else {
-    renderCalendar(); // بدون بيانات
+// ══════════════ نموذج البيانات ══════════════
+function parseCal(raw) {
+  let c = raw;
+  if (typeof c === 'string') { try { c = JSON.parse(c); } catch (e) { c = null; } }
+  if (!c || typeof c !== 'object' || Array.isArray(c)) c = {};
+  const out = { rewards: {}, log: [] };
+  Object.keys(c).forEach(k => {
+    if (k === 'rewards') out.rewards = (c.rewards && typeof c.rewards === 'object') ? c.rewards : {};
+    else if (k === 'log') out.log = Array.isArray(c.log) ? c.log : [];
+    else if (Array.isArray(c[k])) out[k] = c[k].map(Number).filter(n => n > 0);
+  });
+  return out;
+}
+const hasDay = (cal, t) => { const a = cal[monthKey(t.y, t.m)]; return Array.isArray(a) && a.includes(t.d); };
+const monthDays = (cal, t) => (cal[monthKey(t.y, t.m)] || []).length;
+
+function calcStreak(cal, today) {
+  const todayDone = hasDay(cal, today);
+  let n = 0;
+  for (let k = todayDone ? 0 : 1; k < 4000; k++) {
+    if (hasDay(cal, shiftDay(today, k))) n++; else break;
   }
+  return { streak: n, todayDone };
+}
+
+// موضع اليوم داخل دورة الأيام السبعة
+function cycleInfo(streak, todayDone) {
+  const doneSlots = todayDone ? ((streak - 1) % CYCLE) + 1 : (streak % CYCLE);
+  const todaySlot = todayDone ? doneSlots : doneSlots + 1;
+  return { doneSlots, todaySlot };
+}
+const slotReward = slot => slot === CYCLE ? { ...DAY7_REWARD } : { coin: DAILY_COIN };
+
+function milestoneNeed(m, today) { return m.days === 'full' ? daysInMonth(today.y, today.m) : m.days; }
+
+// ══════════════ الحالة ══════════════
+let user = null;        // صف system الحالي
+let cal = parseCal(null);
+let today = null;
+let busy = false;
+
+// ══════════════ التهيئة ══════════════
+document.addEventListener('DOMContentLoaded', init);
+
+async function init() {
+  today = await getToday();
+  $('hdr-sub').textContent = MONTH_AR[today.m - 1] + ' ' + today.y;
+
+  try { const s = localStorage.getItem('genius_user'); if (s) user = JSON.parse(s); } catch (e) {}
+  if (user) {
+    const fresh = await fetchUser();
+    if (fresh) user = fresh;
+    if (redirectIfBlocked && redirectIfBlocked(user)) return;
+  }
+  cal = parseCal(user && user.calendar);
+  renderAll();
+  loadHeroes();
+}
+
+async function fetchUser() {
+  if (!user) return null;
+  const r = await sbFetch(`/rest/v1/system?id=eq.${user.id}&select=*`, { method: 'GET' });
+  if (r && r[0] && !r.__error) {
+    try { localStorage.setItem('genius_user', JSON.stringify(r[0])); } catch (e) {}
+    return r[0];
+  }
+  return null;
+}
+
+// ══════════════ الرسم ══════════════
+function renderAll() {
+  renderHeader();
+  renderHero();
+  renderWeek();
+  renderMilestones();
+  renderLog();
+}
+
+function renderHeader() {
+  const coinEl = $('hdr-coin'), userEl = $('hdr-user'), loginEl = $('hdr-login');
+  if (!user) { coinEl.style.display = 'none'; userEl.style.display = 'none'; loginEl.style.display = ''; return; }
+  loginEl.style.display = 'none';
+  coinEl.style.display = 'flex';
+  coinEl.innerHTML = `${coinImg()}<span>${fmt(user.coin)}</span>`;
+  userEl.style.display = 'flex';
+  const initial = esc((user.name || '?').trim()[0] || '?').toUpperCase();
+  const av = user.avatar_url
+    ? `<img src="${esc(user.avatar_url)}" alt="" onerror="this.parentElement.textContent='${initial}'">`
+    : initial;
+  userEl.innerHTML = `<span class="av">${av}</span><span class="txt">صدارة<br>${fmt(user.level)}</span>`;
+}
+
+function nextMilestone() {
+  const claimed = cal.rewards[monthKey(today.y, today.m)] || [];
+  const count = monthDays(cal, today);
+  let ready = null, upcoming = null;
+  for (const m of MILESTONES) {
+    if (claimed.includes(m.id)) continue;
+    const need = milestoneNeed(m, today);
+    if (count >= need) { if (!ready) ready = { m, need }; }
+    else if (!upcoming) upcoming = { m, need };
+  }
+  return { ready, upcoming, count };
+}
+
+function renderHero() {
+  const { streak, todayDone } = user ? calcStreak(cal, today) : { streak: 0, todayDone: false };
+  $('flame-num').textContent = streak;
+  $('streak-big').textContent = streak;
+  $('streak-unit').textContent = streak === 0 ? 'يوم متتالٍ' : streak === 1 ? 'يوم متتالٍ' : streak === 2 ? 'يومان متتاليان' : streak <= 10 ? 'أيام متتالية' : 'يوماً متتالياً';
+  $('flame-box').classList.toggle('cold', streak === 0);
+
+  $('hero-desc').textContent = !user
+    ? 'سجّل الدخول لتبدأ شعلتك وتحصل على مكافآت يومية!'
+    : streak === 0 ? 'سجّل حضورك اليوم لتشعل شعلتك!'
+    : todayDone ? 'أحسنت! عُد غداً لتحافظ على الشعلة مشتعلة 🔥'
+    : 'استمر في تسجيل حضورك اليومي وحافظ على الشعلة!';
+
+  const nm = nextMilestone();
+  const banner = $('nr-title');
+  if (!user) { banner.textContent = 'سجّل الدخول لمعرفة مكافآتك'; }
+  else if (nm.ready) { banner.textContent = `${nm.ready.m.label} — جاهزة للاستلام!`; }
+  else if (nm.upcoming) {
+    const left = nm.upcoming.need - nm.count;
+    banner.textContent = `${nm.upcoming.m.label} بعد ${left} ${left === 1 ? 'يوم' : left === 2 ? 'يومين' : left <= 10 ? 'أيام' : 'يوماً'}`;
+  } else { banner.textContent = 'استلمت كل مكافآت هذا الشهر 🎉'; }
+
+  let pct = 0;
+  if (user) {
+    if (nm.upcoming) pct = (nm.count / nm.upcoming.need) * 100;
+    else pct = 100;
+  }
+  setTimeout(() => { $('hero-bar-fill').style.width = Math.min(100, pct) + '%'; }, 100);
+}
+
+function renderWeek() {
+  const track = $('week-track');
+  const { streak, todayDone } = user ? calcStreak(cal, today) : { streak: 0, todayDone: false };
+  const { doneSlots, todaySlot } = cycleInfo(streak, todayDone);
+  let html = '';
+  for (let i = 1; i <= CYCLE; i++) {
+    const rw = slotReward(i);
+    const rwHtml = rw.coin
+      ? `<span>+${fmt(rw.coin)}</span>${coinImg()}`
+      : `<span>+${fmt(rw.level)} نقطة صدارة</span>`;
+    const isToday = i === todaySlot;
+    if (isToday && !todayDone) {
+      const btn = user
+        ? `<button class="btn-checkin" id="btn-checkin" onclick="checkIn()"><i class="fa-regular fa-calendar-check"></i> سجل حضورك اليوم</button>`
+        : `<button class="btn-checkin" onclick="location.href='/'"><i class="fa-solid fa-arrow-right-to-bracket"></i> سجّل الدخول</button>`;
+      html += `<div class="day-card today" data-today="1">
+        <div class="d-title">اليوم ${i} <span>(اليوم)</span></div>
+        <div class="d-chest">${boxImg(true)}</div>
+        <div class="d-rw">${rwHtml}</div>
+        ${btn}
+      </div>`;
+    } else if (i <= doneSlots) {
+      html += `<div class="day-card ${isToday ? 'done-today' : ''}" ${isToday ? 'data-today="1"' : ''}>
+        <div class="d-title">اليوم ${i}${isToday ? ' <span style="color:var(--o2)">(اليوم)</span>' : ''}</div>
+        <div class="d-check"><i class="fa-solid fa-check"></i></div>
+        <div class="d-rw">${rwHtml}</div>
+        <div class="d-state">تم التسجيل</div>
+      </div>`;
+    } else {
+      html += `<div class="day-card future">
+        <div class="d-title">اليوم ${i}</div>
+        <div class="d-check"><i class="fa-solid fa-lock"></i></div>
+        <div class="d-rw">${rwHtml}</div>
+        <div class="d-state">قادم</div>
+      </div>`;
+    }
+  }
+  track.innerHTML = html;
+
+  // مرّر لبطاقة اليوم
+  const t = track.querySelector('[data-today]');
+  if (t) setTimeout(() => t.scrollIntoView({ inline: 'center', block: 'nearest' }), 50);
+  updateArrow();
+}
+
+function updateArrow() {
+  const track = $('week-track'), arrow = $('week-arrow');
+  arrow.classList.toggle('show', track.scrollWidth > track.clientWidth + 8);
+}
+window.addEventListener('resize', () => { if ($('week-track')) updateArrow(); });
+document.addEventListener('DOMContentLoaded', () => {
+  $('week-arrow').addEventListener('click', () => {
+    const track = $('week-track');
+    // في RTL السهم الأيسر يقود إلى الأيام التالية (يسار الشاشة)
+    track.scrollBy({ left: -Math.max(240, track.clientWidth * 0.6), behavior: 'smooth' });
+  });
 });
 
-// ============================================================
-// STARS
-// ============================================================
-function generateStars() {
-  const layer = document.getElementById('stars-layer');
-  for (let i = 0; i < 120; i++) {
-    const s = document.createElement('div');
-    s.className = 'star';
-    const size = Math.random() * 2.5 + 0.5;
-    s.style.cssText = `
-      width:${size}px;height:${size}px;
-      left:${Math.random()*100}%;top:${Math.random()*100}%;
-      background:rgba(255,255,255,${Math.random()*0.7+0.3});
-      --d:${(Math.random()*3+2).toFixed(1)}s;
-      --dl:${(Math.random()*4).toFixed(1)}s;
-    `;
-    layer.appendChild(s);
-  }
+function renderMilestones() {
+  const el = $('miles');
+  const key = monthKey(today.y, today.m);
+  const claimed = cal.rewards[key] || [];
+  const count = user ? monthDays(cal, today) : 0;
+  el.innerHTML = MILESTONES.map(m => {
+    const need = milestoneNeed(m, today);
+    const isClaimed = claimed.includes(m.id);
+    const isReady = !isClaimed && count >= need;
+    const cls = ['mile', m.grand ? 'grand' : '', isClaimed ? 'claimed' : '', isReady ? 'ready' : ''].join(' ');
+    const sub = m.days === 'full' ? `${need} يوماً` : '';
+    const rwLine = m.reward.coin && !m.reward.level
+      ? `<div class="m-rw">${coinImg()}<span>${fmt(m.reward.coin)} كوينز</span></div>`
+      : `<div class="m-rw">${esc(m.label)}</div>`;
+    const lock = (!isReady) ? `<span class="lock"><i class="fa-solid ${isClaimed ? 'fa-check' : 'fa-lock'}"></i></span>` : '';
+    let foot;
+    if (isClaimed) foot = `<div class="m-foot"><span><i class="fa-solid fa-circle-check"></i>تم الاستلام</span></div>`;
+    else if (isReady) foot = `<button class="btn-claim" onclick="claimMilestone('${m.id}', this)"><i class="fa-solid fa-gift"></i> استلم المكافأة</button>`;
+    else foot = `<div class="m-bar"><i style="width:${Math.min(100, (count / need) * 100)}%"></i></div>
+                 <div class="m-foot"><span><i class="fa-solid fa-lock"></i>مقفل</span><span>${count}/${need}</span></div>`;
+    return `<div class="${cls}">
+      <div class="mile-top">
+        <div class="mile-ico">${boxImg(isReady || isClaimed || !!m.grand)}${lock}</div>
+        <div>
+          <h4>${esc(m.title)}</h4>
+          ${sub ? `<div class="m-sub">${sub}</div>` : ''}
+          ${rwLine}
+        </div>
+      </div>
+      ${foot}
+    </div>`;
+  }).join('');
 }
 
-function generateLootBeams() {
-  ['loot-beams','loot-beams2'].forEach(id => {
-    const el = document.getElementById(id);
-    if (!el) return;
-    for (let i = 0; i < 8; i++) {
-      const b = document.createElement('div');
-      b.className = 'loot-beam';
-      b.style.cssText = `
-        left:${10+i*11}%;
-        animation-delay:${(i*0.4).toFixed(1)}s;
-        animation-duration:${(2.5+Math.random()).toFixed(1)}s;
-        opacity:0.6;
-      `;
-      el.appendChild(b);
-    }
-  });
+function renderLog() {
+  const el = $('log-list');
+  const items = (cal.log || []).slice().reverse().slice(0, 8);
+  if (!user) { el.innerHTML = '<div class="empty">سجّل الدخول لترى مكافآتك</div>'; return; }
+  if (!items.length) { el.innerHTML = '<div class="empty">لا توجد مكافآت بعد — سجّل حضورك اليوم!</div>'; return; }
+  el.innerHTML = items.map(it => {
+    const parts = [];
+    if (it.coin) parts.push(`<span class="log-amt">+${fmt(it.coin)} ${coinImg()}</span>`);
+    if (it.level) parts.push(`<span class="log-amt">+${fmt(it.level)} <i class="fa-solid fa-ranking-star"></i></span>`);
+    if (it.t) parts.push(`<span class="log-amt">${esc(it.t)}</span>`);
+    const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(it.d || '');
+    const dateTxt = dm ? `${parseInt(dm[3], 10)} ${MONTH_AR[parseInt(dm[2], 10) - 1]}` : '';
+    return `<div class="log-item">
+      <div class="log-ico"><i class="fa-solid ${it.k === 'daily' ? 'fa-calendar-check' : 'fa-gift'}"></i></div>
+      <div class="log-body"><b>${esc(it.n)}</b><small>${dateTxt}</small></div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px">${parts.join('')}</div>
+    </div>`;
+  }).join('');
 }
 
-// ============================================================
-// RECORD TODAY LOGIN
-// ============================================================
-async function recordTodayLogin() {
-  if (!currentUser) return;
-  const today = new Date().getDate(); // رقم اليوم فقط
-  const raw = (currentUser.calendar || '').trim();
-  const days = raw ? raw.split(',').map(d => parseInt(d.trim())).filter(n => !isNaN(n)) : [];
+// ══════════════ أبطال الشعلة هذا الشهر ══════════════
+async function loadHeroes() {
+  const el = $('heroes-list');
+  const key = monthKey(today.y, today.m);
+  let rows = null;
 
-  if (!days.includes(today)) {
-    days.push(today);
-    days.sort((a,b)=>a-b);
-    const newVal = days.join(',');
-    await sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ calendar: newVal })
-    });
-    currentUser.calendar = newVal;
-    localStorage.setItem('genius_user', JSON.stringify(currentUser));
-  }
-}
-
-// ============================================================
-// PARSE VISITED DAYS
-// ============================================================
-function parseVisitedDays() {
-  const raw = (currentUser.calendar || '').trim();
-  visitedDays = raw ? raw.split(',').map(d => parseInt(d.trim())).filter(n => !isNaN(n)) : [];
-}
-
-// ============================================================
-// CALCULATE STREAK (أيام متتالية حتى اليوم)
-// ============================================================
-function calcStreak() {
-  const today = new Date().getDate();
-  let streak = 0;
-  for (let d = today; d >= 1; d--) {
-    if (visitedDays.includes(d)) streak++;
-    else break;
-  }
-  return streak;
-}
-
-// ============================================================
-// SIDEBAR
-// ============================================================
-function renderSidebar() {
-  if (!currentUser) return;
-
-  document.getElementById('sidebar-guest-card').style.display = 'none';
-  document.getElementById('sidebar-user-card').style.display = 'block';
-
-  // Avatar
-  const avEl = document.getElementById('sb-avatar');
-  if (currentUser.avatar_url) {
-    avEl.innerHTML = `<img src="${currentUser.avatar_url}" onerror="this.parentElement.textContent='${(currentUser.name||'?')[0].toUpperCase()}'">`;
+  // 1) استعلام مباشر على مفتاح الشهر داخل JSON
+  const r1 = await sbFetch(`/rest/v1/system?select=id,name,avatar_url,days:calendar->${key}&calendar->${key}=not.is.null&limit=300`, { method: 'GET' }, 0);
+  if (Array.isArray(r1)) {
+    rows = r1.map(r => ({ id: r.id, name: r.name, avatar_url: r.avatar_url, n: Array.isArray(r.days) ? r.days.length : 0 }));
   } else {
-    avEl.textContent = (currentUser.name||'?')[0].toUpperCase();
-  }
-  document.getElementById('sb-name').textContent = currentUser.name || '—';
-  document.getElementById('sb-coin').textContent = (currentUser.coin||0) + ' 🪙';
-
-  // Streak
-  calStreak = calcStreak();
-  document.getElementById('streak-num').textContent = calStreak;
-  const streakBar = Math.min(100, (calStreak / 30) * 100);
-  setTimeout(() => {
-    document.getElementById('streak-bar').style.width = streakBar + '%';
-  }, 500);
-
-  if (calStreak === 0) {
-    document.getElementById('streak-desc').textContent = 'ابدأ سلسلتك اليوم!';
-    document.getElementById('streak-hint').textContent = 'سجّل الدخول يومياً لزيادة جائزتك!';
-  } else if (calStreak < 7) {
-    document.getElementById('streak-desc').textContent = `${7-calStreak} أيام للوصول لأسبوع`;
-    document.getElementById('streak-hint').textContent = '⚡ الأيام المتتالية تحسّن جودة الجوائز!';
-  } else if (calStreak < 30) {
-    document.getElementById('streak-desc').textContent = `رائع! ${30-calStreak} يوم للشهر الكامل`;
-    document.getElementById('streak-hint').textContent = '🔥 أنت على المسار الصحيح! استمر!';
-  } else {
-    document.getElementById('streak-desc').textContent = 'شهر كامل! أسطوري 🏆';
-    document.getElementById('streak-hint').textContent = '👑 حققت إنجاز الشهر الكامل!';
-  }
-
-  // Gift streak bonus
-  if (calStreak >= 3) {
-    document.getElementById('gift-streak-bonus').style.display = 'block';
-    document.getElementById('gift-streak-val').textContent = calStreak;
-  }
-}
-
-// ============================================================
-// CHECK GIFT CLAIMED
-// ============================================================
-function checkGiftClaimed() {
-  const todayKey = 'cal_gift_' + (currentUser ? currentUser.id : 'guest') + '_' + new Date().toISOString().split('T')[0];
-  giftClaimedToday = !!localStorage.getItem(todayKey);
-  const btn = document.getElementById('gift-open-btn');
-  const statusEl = document.getElementById('gift-status-text');
-  if (giftClaimedToday) {
-    btn.classList.add('claimed');
-    btn.innerHTML = '<span class="gift-icon-big" style="font-size:18px">✅</span><span>استلمت جائزتك اليوم</span>';
-    if (statusEl) statusEl.textContent = 'عُد غداً لجائزة جديدة!';
-  } else {
-    if (statusEl) statusEl.textContent = 'تُجدَّد الجائزة كل يوم';
-  }
-}
-
-function markGiftClaimed() {
-  const todayKey = 'cal_gift_' + (currentUser ? currentUser.id : 'guest') + '_' + new Date().toISOString().split('T')[0];
-  localStorage.setItem(todayKey, '1');
-  giftClaimedToday = true;
-}
-
-// ============================================================
-// CALENDAR RENDER
-// ============================================================
-function renderCalendar() {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = now.getMonth();
-  const today = now.getDate();
-  const totalDays = new Date(year, month + 1, 0).getDate();
-
-  // اسم الشهر عربي
-  const monthNames = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-  document.getElementById('cal-month-name').textContent = monthNames[month] + ' ' + year;
-  document.getElementById('total-days-badge').textContent = totalDays;
-  document.getElementById('visited-count').textContent = visitedDays.length;
-
-  // اليوم الأول من الشهر (0=أحد)
-  const firstDay = new Date(year, month, 1).getDay();
-
-  const grid = document.getElementById('cal-grid');
-  grid.innerHTML = '';
-
-  // خانات فارغة قبل اليوم الأول
-  for (let i = 0; i < firstDay; i++) {
-    const empty = document.createElement('div');
-    empty.className = 'day-cell empty';
-    grid.appendChild(empty);
-  }
-
-  // أيام الشهر
-  for (let d = 1; d <= totalDays; d++) {
-    const cell = document.createElement('div');
-    cell.className = 'day-cell';
-
-    const isVisited = visitedDays.includes(d);
-    const isToday = d === today;
-    const isFuture = d > today;
-
-    if (isVisited) {
-      cell.classList.add('visited');
-      // لون فريد لكل يوم (بناءً على رقم اليوم)
-      const colorIdx = (d - 1) % DAY_COLORS.length;
-      cell.style.background = DAY_COLORS[colorIdx];
-      cell.style.boxShadow = `0 4px 16px rgba(0,0,0,0.3), 0 0 0 1px rgba(255,255,255,0.1)`;
-
-      // sparkles
-      cell.innerHTML = `
-        <span class="sparkle s1">✦</span>
-        <span class="sparkle s2">✦</span>
-        <span class="sparkle s3">✦</span>
-        <span class="day-num">${d}</span>
-      `;
-
-      // تأخير أنيميشن الدخول
-      setTimeout(() => {
-        cell.classList.add('animate-in');
-      }, (d * 40));
-
-    } else if (isFuture) {
-      cell.classList.add('future');
-      cell.innerHTML = `<span class="day-num">${d}</span>`;
-    } else {
-      // ماضٍ ولم يسجّل
-      cell.classList.add('future');
-      cell.style.opacity = '0.4';
-      cell.innerHTML = `<span class="day-num" style="font-size:0.75em">${d}</span>`;
+    // 2) احتياطي: جلب عمود calendar كاملاً وفرزه هنا
+    const r2 = await sbFetch(`/rest/v1/system?select=id,name,avatar_url,calendar&calendar=not.is.null&limit=500`, { method: 'GET' }, 0);
+    if (Array.isArray(r2)) {
+      rows = r2.map(r => { const c = parseCal(r.calendar); return { id: r.id, name: r.name, avatar_url: r.avatar_url, n: (c[key] || []).length }; });
     }
-
-    if (isToday) {
-      cell.classList.add('today-cell');
-      if (!isVisited) cell.classList.add('not-visited');
-      // باج اليوم
-      const badge = document.createElement('div');
-      badge.className = 'today-badge';
-      badge.textContent = 'اليوم';
-      cell.appendChild(badge);
-    }
-
-    // tooltip بسيط عند النقر
-    if (isVisited) {
-      cell.title = `يوم ${d} - سجّلت الدخول ✓`;
-      cell.style.cursor = 'pointer';
-      cell.addEventListener('click', () => showDayToast(d));
-    }
-
-    grid.appendChild(cell);
   }
-}
+  if (!rows) { el.innerHTML = '<div class="empty">تعذّر تحميل الأبطال، حاول لاحقاً</div>'; return; }
 
-function showDayToast(day) {
-  showCalToast(`✅ يوم ${day} — سجّلت دخولك بنجاح!`);
-}
+  rows = rows.filter(r => r.n > 0).sort((a, b) => b.n - a.n || String(a.name).localeCompare(String(b.name)));
+  if (!rows.length) { el.innerHTML = '<div class="empty">كن أول بطل في هذا الشهر! 🔥</div>'; return; }
 
-// ============================================================
-// TOAST
-// ============================================================
-function showCalToast(msg) {
-  const t = document.getElementById('cal-toast');
-  t.textContent = msg;
-  t.classList.add('show');
-  setTimeout(() => t.classList.remove('show'), 2800);
-}
-
-// ============================================================
-// GIFT BOX OPEN
-// ============================================================
-function openGiftBox() {
-  if (!currentUser) {
-    showCalToast('يرجى تسجيل الدخول أولاً!');
-    return;
-  }
-  if (giftClaimedToday) {
-    showCalToast('لقد استلمت جائزتك اليوم! عُد غداً 🌙');
-    return;
-  }
-  // إعادة الشاشات
-  document.getElementById('gift-box-screen').style.display = 'block';
-  document.getElementById('gift-result-screen').style.display = 'none';
-  document.getElementById('gift-overlay').classList.remove('hidden');
-}
-
-function closeGiftOverlay() {
-  document.getElementById('gift-overlay').classList.add('hidden');
-}
-
-// ============================================================
-// GIFT BOX ANIMATION & PRIZE
-// ============================================================
-async function openGiftBoxAnimation() {
-  // أنيميشن هزّ الصندوق
-  const boxEl = document.querySelector('.gift-box-img');
-  boxEl.style.animation = 'none';
-  boxEl.textContent = '📦';
-  setTimeout(() => {
-    boxEl.style.animation = '';
-    boxEl.textContent = '🎁';
-  }, 50);
-
-  // تأثير ضوء وهزّ
-  boxEl.style.transition = 'transform 0.1s';
-  boxEl.style.transform = 'scale(1.3) rotate(10deg)';
-  setTimeout(() => { boxEl.style.transform = 'scale(0.9) rotate(-10deg)'; }, 150);
-  setTimeout(() => { boxEl.style.transform = 'scale(1.2) rotate(5deg)'; }, 300);
-  setTimeout(() => { boxEl.style.transform = 'scale(0.8) rotate(-5deg)'; }, 450);
-
-  await new Promise(r => setTimeout(r, 600));
-
-  // اختر الجائزة
-  const prize = rollPrize();
-
-  // تطبيق الجائزة
-  await applyPrize(prize);
-
-  // إظهار شاشة النتيجة
-  showResultScreen(prize);
-
-  // كونفيتي
-  launchConfetti();
-
-  // حفظ
-  markGiftClaimed();
-  checkGiftClaimed();
-}
-
-// ============================================================
-// PRIZE ROLL
-// ============================================================
-function rollPrize() {
-  const rand = Math.random() * 100;
-  const streak = calStreak;
-
-  // مكافأة التتابع: زيادة احتمال الجوائز الأفضل
-  const bonusMult = 1 + Math.min(streak * 0.03, 0.5); // حتى +50% عند 17 يوم
-
-  // 30% coin
-  // 23% level points
-  // 23% tool card
-  // 23% friend char
-  // 1%  golden brain (المخ الذهبي)
-
-  if (rand < 1) {
-    // 🏆 المخ الذهبي (1%)
-    return { type: 'golden', icon: '🧠', label: 'المخ الذهبي', value: null, desc: 'فزت بجائزة المخ الذهبي النادرة! تحقق من ملفك الشخصي.' };
-  }
-  if (rand < 24) {
-    // شخصية صديق (23%)
-    const charIdx = Math.floor(Math.random() * CHARS_KEYS.length);
-    const uses = Math.floor(Math.random() * 3) + 1; // 1-3
-    return {
-      type: 'char',
-      icon: '🤖',
-      label: 'استخدام صديق',
-      charKey: CHARS_KEYS[charIdx],
-      charName: CHARS_NAMES[charIdx],
-      value: uses,
-      desc: `${uses} استخدام${uses>1?'ات':''} لشخصية ${CHARS_NAMES[charIdx]}!`
-    };
-  }
-  if (rand < 47) {
-    // بطاقة أداة (23%)
-    const toolIdx = Math.floor(Math.random() * TOOL_KEYS.length);
-    const uses = Math.floor(Math.random() * 3) + 1;
-    return {
-      type: 'tool',
-      icon: toolIdx===0?'🚫':toolIdx===1?'🔄':'🔀',
-      label: 'بطاقة مباراة',
-      toolKey: TOOL_KEYS[toolIdx],
-      toolName: TOOL_NAMES[TOOL_KEYS[toolIdx]],
-      value: uses,
-      desc: `${uses} استخدام${uses>1?'ات':''} من ${TOOL_NAMES[TOOL_KEYS[toolIdx]]}!`
-    };
-  }
-  if (rand < 70) {
-    // نقاط الصدارة (23%)
-    const pts = Math.floor(Math.random() * 10 + 1); // 1-10
-    const bonus = streak >= 7 ? Math.floor(streak / 7) : 0;
-    return { type: 'level', icon: '⭐', label: 'نقاط صدارة', value: pts + bonus, desc: `+${pts+bonus} نقطة صدارة أضيفت لرصيدك!${bonus>0?' (مكافأة تتابع)':''}` };
-  }
-  // coin (30%)
-  const coins = Math.floor(Math.random() * 46 + 5); // 5-50
-  const bonusCoins = streak >= 3 ? Math.floor(streak * 0.5) : 0;
-  return { type: 'coin', icon: '🪙', label: 'عملات', value: coins + bonusCoins, desc: `+${coins+bonusCoins} عملة أضيفت لرصيدك!${bonusCoins>0?' (مكافأة تتابع)':''}` };
-}
-
-// ============================================================
-// APPLY PRIZE
-// ============================================================
-async function applyPrize(prize) {
-  if (!currentUser) return;
-  try {
-    if (prize.type === 'coin') {
-      const newCoin = Math.max(0, (currentUser.coin||0) + prize.value);
-      await sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, {
-        method:'PATCH', body: JSON.stringify({ coin: newCoin })
-      });
-      currentUser.coin = newCoin;
-      localStorage.setItem('genius_user', JSON.stringify(currentUser));
-      document.getElementById('sb-coin').textContent = newCoin + ' 🪙';
-
-    } else if (prize.type === 'level') {
-      const newLevel = Math.max(0, (currentUser.level||0) + prize.value);
-      await sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, {
-        method:'PATCH', body: JSON.stringify({ level: newLevel })
-      });
-      currentUser.level = newLevel;
-      localStorage.setItem('genius_user', JSON.stringify(currentUser));
-
-    } else if (prize.type === 'tool') {
-      // تحديث جدول store
-      const storeRes = await sbFetch(`/rest/v1/store?id=eq.${currentUser.id}&select=${prize.toolKey}`);
-      const storeRow = storeRes && storeRes[0] ? storeRes[0] : null;
-      const currentCount = storeRow ? (parseInt(storeRow[prize.toolKey])||0) : 0;
-      if (storeRow) {
-        await sbFetch(`/rest/v1/store?id=eq.${currentUser.id}`, {
-          method:'PATCH', body: JSON.stringify({ [prize.toolKey]: currentCount + prize.value })
-        });
-      } else {
-        await sbFetch(`/rest/v1/store`, {
-          method:'POST', body: JSON.stringify({ id: currentUser.id, [prize.toolKey]: prize.value })
-        });
-      }
-      // تحديث localStorage
-      const storeLocalRaw = localStorage.getItem('genius_store_' + currentUser.id);
-      const storeLocal = storeLocalRaw ? JSON.parse(storeLocalRaw) : {};
-      storeLocal[prize.toolKey] = currentCount + prize.value;
-      localStorage.setItem('genius_store_' + currentUser.id, JSON.stringify(storeLocal));
-
-    } else if (prize.type === 'char') {
-      const storeRes = await sbFetch(`/rest/v1/store?id=eq.${currentUser.id}&select=${prize.charKey}`);
-      const storeRow = storeRes && storeRes[0] ? storeRes[0] : null;
-      const currentCount = storeRow ? (parseInt(storeRow[prize.charKey])||0) : 0;
-      if (storeRow) {
-        await sbFetch(`/rest/v1/store?id=eq.${currentUser.id}`, {
-          method:'PATCH', body: JSON.stringify({ [prize.charKey]: currentCount + prize.value })
-        });
-      } else {
-        await sbFetch(`/rest/v1/store`, {
-          method:'POST', body: JSON.stringify({ id: currentUser.id, [prize.charKey]: prize.value })
-        });
-      }
-      const storeLocalRaw = localStorage.getItem('genius_store_' + currentUser.id);
-      const storeLocal = storeLocalRaw ? JSON.parse(storeLocalRaw) : {};
-      storeLocal[prize.charKey] = currentCount + prize.value;
-      localStorage.setItem('genius_store_' + currentUser.id, JSON.stringify(storeLocal));
-
-    } else if (prize.type === 'golden') {
-      // جائزة نادرة - يمكن إضافة منطق خاص
-      const newCoin = (currentUser.coin||0) + 100;
-      const newLevel = (currentUser.level||0) + 10;
-      await sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, {
-        method:'PATCH', body: JSON.stringify({ coin: newCoin, level: newLevel })
-      });
-      currentUser.coin = newCoin; currentUser.level = newLevel;
-      localStorage.setItem('genius_user', JSON.stringify(currentUser));
-      prize.desc = `فزت بجائزة نادرة! +100 عملة و+10 نقاط صدارة! 🏆`;
-    }
-  } catch(e) {
-    console.error('Prize apply error:', e);
-  }
-}
-
-// ============================================================
-// SHOW RESULT SCREEN
-// ============================================================
-function showResultScreen(prize) {
-  document.getElementById('gift-box-screen').style.display = 'none';
-  const rs = document.getElementById('gift-result-screen');
-  rs.style.display = 'block';
-
-  document.getElementById('result-icon').textContent = prize.icon;
-  document.getElementById('result-type').textContent = prize.label;
-  document.getElementById('result-desc').textContent = prize.desc;
-
-  let valText = '';
-  if (prize.type === 'coin') valText = '+' + prize.value + ' 🪙';
-  else if (prize.type === 'level') valText = '+' + prize.value + ' ⭐';
-  else if (prize.type === 'tool') valText = '×' + prize.value;
-  else if (prize.type === 'char') valText = '×' + prize.value;
-  else if (prize.type === 'golden') valText = '👑';
-  document.getElementById('result-value').textContent = valText;
-
-  // لون gradient للقيمة حسب النوع
-  const gradients = {
-    coin: 'linear-gradient(135deg,#f59e0b,#f97316)',
-    level: 'linear-gradient(135deg,#3b82f6,#8b5cf6)',
-    tool: 'linear-gradient(135deg,#10b981,#06b6d4)',
-    char: 'linear-gradient(135deg,#ec4899,#8b5cf6)',
-    golden: 'linear-gradient(135deg,#f59e0b,#ef4444,#8b5cf6)',
+  const rowHtml = (r, i) => {
+    const initial = esc((r.name || '?').trim()[0] || '?').toUpperCase();
+    const av = r.avatar_url ? `<img src="${esc(r.avatar_url)}" alt="" onerror="this.parentElement.textContent='${initial}'">` : initial;
+    const me = user && r.id === user.id;
+    const rk = i < 3 ? ['🥇', '🥈', '🥉'][i] : (i + 1);
+    return `<div class="hero-row${me ? ' me' : ''}">
+      <div class="hr-rank r${i + 1}">${rk}</div>
+      <div class="hr-av">${av}</div>
+      <div class="hr-name">${esc(r.name || 'لاعب')}${me ? '<em>أنت</em>' : ''}</div>
+      <div class="hr-days"><i class="fa-solid fa-fire"></i>${r.n} ${r.n === 1 ? 'يوم' : r.n <= 10 ? 'أيام' : 'يوماً'}</div>
+    </div>`;
   };
-  document.getElementById('result-value').style.backgroundImage = gradients[prize.type]||gradients.coin;
-  document.getElementById('result-value').style['-webkitBackgroundClip'] = 'text';
-  document.getElementById('result-value').style['webkitTextFillColor'] = 'transparent';
+  let html = rows.slice(0, 5).map(rowHtml).join('');
+  if (user) {
+    const idx = rows.findIndex(r => r.id === user.id);
+    if (idx >= 5) html += '<div class="empty" style="padding:2px">···</div>' + rowHtml(rows[idx], idx);
+  }
+  el.innerHTML = html;
 }
 
-// ============================================================
-// CONFETTI
-// ============================================================
-function launchConfetti() {
-  const colors = ['#f59e0b','#ef4444','#ec4899','#8b5cf6','#3b82f6','#10b981','#f97316'];
-  for (let i = 0; i < 60; i++) {
-    const piece = document.createElement('div');
-    piece.className = 'confetti-piece';
-    const color = colors[Math.floor(Math.random() * colors.length)];
-    piece.style.cssText = `
-      left:${Math.random()*100}vw;
-      top:-10px;
-      background:${color};
-      width:${Math.random()*8+4}px;
-      height:${Math.random()*8+4}px;
-      border-radius:${Math.random()>0.5?'50%':'2px'};
-      --d:${(Math.random()*1.5+1).toFixed(1)}s;
-      --dl:${(Math.random()*1.5).toFixed(1)}s;
-    `;
-    document.body.appendChild(piece);
-    setTimeout(() => piece.remove(), 3500);
+// ══════════════ تطبيق المكافآت ══════════════
+function rollChest() {
+  const r = Math.random();
+  if (r < 0.5) return { coin: 100 + Math.floor(Math.random() * 201) };            // 100–300 كوين
+  if (r < 0.75) return { level: 20 + Math.floor(Math.random() * 41) };            // 20–60 نقطة صدارة
+  if (r < 0.9) { const k = TOOL_KEYS[Math.floor(Math.random() * TOOL_KEYS.length)]; return { store: k, uses: 3, name: TOOL_NAMES[k] }; }
+  const i = Math.floor(Math.random() * CHAR_KEYS.length);
+  return { store: CHAR_KEYS[i], uses: 3, name: 'صديق: ' + CHAR_NAMES[i] };
+}
+
+async function addStoreUses(key, n) {
+  const row = await sbFetch(`/rest/v1/store?id=eq.${user.id}&select=${key}`, { method: 'GET' });
+  if (row && row.__error) return false;
+  if (Array.isArray(row) && row[0]) {
+    const cur = parseInt(row[0][key]) || 0;
+    const r = await sbFetch(`/rest/v1/store?id=eq.${user.id}`, { method: 'PATCH', body: JSON.stringify({ [key]: cur + n }) });
+    return !(r && r.__error);
   }
+  const r = await sbFetch(`/rest/v1/store`, { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=representation' }, body: JSON.stringify({ id: user.id, name: user.name, [key]: n }) });
+  return !(r && r.__error);
+}
+
+// يحفظ التقويم + الرصيد في طلب واحد؛ لا يغيّر الحالة المحلية إلا عند النجاح
+async function commit(newCal, reward) {
+  const patch = { calendar: serializeCal(newCal) };
+  if (reward.coin) patch.coin = (user.coin || 0) + reward.coin;
+  if (reward.level) patch.level = (user.level || 0) + reward.level;
+  const r = await sbFetch(`/rest/v1/system?id=eq.${user.id}`, { method: 'PATCH', body: JSON.stringify(patch) });
+  if (!r || r.__error || (Array.isArray(r) && !r.length)) return false;
+  if (reward.store) await addStoreUses(reward.store, reward.uses || 3);
+  user = Array.isArray(r) && r[0] ? r[0] : { ...user, ...patch };
+  try { localStorage.setItem('genius_user', JSON.stringify(user)); } catch (e) {}
+  cal = newCal;
+  return true;
+}
+
+function serializeCal(c) {
+  const out = {};
+  Object.keys(c).forEach(k => { if (k !== 'rewards' && k !== 'log') out[k] = c[k]; });
+  out.rewards = c.rewards || {};
+  out.log = (c.log || []).slice(-LOG_MAX);
+  return out;
+}
+const cloneCal = c => parseCal(JSON.parse(JSON.stringify(c)));
+const dateStr = t => `${t.y}-${pad(t.m)}-${pad(t.d)}`;
+
+// ── تسجيل حضور اليوم ──
+async function checkIn() {
+  if (busy || !user) return;
+  busy = true;
+  const btn = $('btn-checkin');
+  if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جاري التسجيل...'; }
+
+  today = await getToday();
+  const fresh = await fetchUser();
+  if (!fresh) { toast('تعذّر الاتصال، حاول مرة أخرى', true); busy = false; renderAll(); return; }
+  user = fresh;
+  cal = parseCal(user.calendar);
+
+  if (hasDay(cal, today)) { toast('سجّلت حضورك اليوم بالفعل'); busy = false; renderAll(); return; }
+
+  const { streak } = calcStreak(cal, today);               // السلسلة قبل تسجيل اليوم
+  const slot = (streak % CYCLE) + 1;
+  const reward = slotReward(slot);
+
+  const next = cloneCal(cal);
+  const key = monthKey(today.y, today.m);
+  next[key] = (next[key] || []).concat(today.d).sort((a, b) => a - b);
+  next.log.push({ d: dateStr(today), k: 'daily', n: slot === CYCLE ? 'صندوق اليوم السابع' : `حضور اليوم ${slot}`, coin: reward.coin || 0, level: reward.level || 0 });
+
+  const ok = await commit(next, reward);
+  busy = false;
+  if (!ok) { toast('تعذّر حفظ التسجيل، حاول مرة أخرى', true); renderAll(); return; }
+
+  renderAll();
+  loadHeroes();
+  showReward({ title: slot === CYCLE ? '🎉 صندوق اليوم السابع!' : 'تم تسجيل حضورك!', big: slot === CYCLE, items: rewardItems(reward) });
+}
+
+// ── استلام مكافأة الشهر ──
+async function claimMilestone(id, btnEl) {
+  if (busy || !user) return;
+  const m = MILESTONES.find(x => x.id === id);
+  if (!m) return;
+  busy = true;
+  if (btnEl) { btnEl.disabled = true; btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>'; }
+
+  today = await getToday();
+  const fresh = await fetchUser();
+  if (!fresh) { toast('تعذّر الاتصال، حاول مرة أخرى', true); busy = false; renderAll(); return; }
+  user = fresh;
+  cal = parseCal(user.calendar);
+
+  const key = monthKey(today.y, today.m);
+  const claimed = cal.rewards[key] || [];
+  if (claimed.includes(id)) { toast('استلمت هذه المكافأة من قبل'); busy = false; renderAll(); return; }
+  if (monthDays(cal, today) < milestoneNeed(m, today)) { toast('لم تصل لهذه المكافأة بعد', true); busy = false; renderAll(); return; }
+
+  const reward = m.reward.chest ? rollChest() : { ...m.reward };
+  const next = cloneCal(cal);
+  next.rewards[key] = claimed.concat(id);
+  next.log.push({ d: dateStr(today), k: id, n: m.title, coin: reward.coin || 0, level: reward.level || 0, t: reward.store ? `${reward.name} ×${reward.uses}` : '' });
+
+  const ok = await commit(next, reward);
+  busy = false;
+  if (!ok) { toast('تعذّر حفظ المكافأة، حاول مرة أخرى', true); renderAll(); return; }
+
+  renderAll();
+  showReward({ title: m.title, big: true, items: rewardItems(reward) });
+}
+
+function rewardItems(rw) {
+  const out = [];
+  if (rw.coin) out.push(`<div class="rw-item">+${fmt(rw.coin)} ${coinImg()}<small>كوينز</small></div>`);
+  if (rw.level) out.push(`<div class="rw-item">+${fmt(rw.level)} <i class="fa-solid fa-ranking-star"></i><small>نقطة صدارة</small></div>`);
+  if (rw.store) out.push(`<div class="rw-item">×${rw.uses || 3}<small>${esc(rw.name || rw.store)}</small></div>`);
+  return out.join('');
+}
+
+// ══════════════ نافذة المكافأة + قصاصات ══════════════
+function showReward({ title, items, big }) {
+  $('rw-title').textContent = title;
+  $('rw-items').innerHTML = items;
+  $('rw-overlay').classList.add('show');
+  confetti(big ? 70 : 36);
+}
+function closeReward() { $('rw-overlay').classList.remove('show'); }
+document.addEventListener('DOMContentLoaded', () => {
+  $('rw-overlay').addEventListener('click', e => { if (e.target === $('rw-overlay')) closeReward(); });
+});
+
+function confetti(n) {
+  const colors = ['#ffa43a', '#ff6a2b', '#ffd36b', '#6c4cff', '#22d3ee', '#ff5fa2', '#14a06b'];
+  for (let i = 0; i < n; i++) {
+    const p = document.createElement('div');
+    p.className = 'confetti';
+    p.style.cssText = `left:${Math.random() * 100}vw;width:${5 + Math.random() * 7}px;height:${5 + Math.random() * 9}px;background:${colors[i % colors.length]};border-radius:${Math.random() > .5 ? '50%' : '2px'};--d:${(1.8 + Math.random() * 1.6).toFixed(2)}s;--dl:${(Math.random() * .6).toFixed(2)}s`;
+    document.body.appendChild(p);
+    setTimeout(() => p.remove(), 4000);
+  }
+}
+
+let _toastT;
+function toast(msg, isErr) {
+  const t = $('dc-toast');
+  t.textContent = msg;
+  t.classList.toggle('err', !!isErr);
+  t.classList.add('show');
+  clearTimeout(_toastT);
+  _toastT = setTimeout(() => t.classList.remove('show'), 2800);
 }

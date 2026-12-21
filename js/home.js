@@ -843,3 +843,23 @@ function closeGiftModal() {
 }
 
 // ── Toast notification ──
+
+
+// ==================== التسجيل اليومي: حالة الزر في الرئيسية ====================
+function updateDailyCheckinChip() {
+  const chip = document.getElementById('dc-chip');
+  if (!chip || !currentUser) return;
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'Africa/Cairo', year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(new Date());
+    const g = t => parseInt(parts.find(p => p.type === t).value, 10);
+    const names = ['january','february','march','april','may','june','july','august','september','october','november','december'];
+    const key = names[g('month') - 1] + '-' + g('year');
+    let cal = currentUser.calendar;
+    if (typeof cal === 'string') { try { cal = JSON.parse(cal); } catch (e) { cal = null; } }
+    const days = cal && Array.isArray(cal[key]) ? cal[key] : [];
+    if (days.includes(g('day'))) {
+      chip.classList.add('done');
+      chip.innerHTML = '<i class="fa-solid fa-check"></i> سجّلت اليوم';
+    }
+  } catch (e) {}
+}

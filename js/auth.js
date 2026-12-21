@@ -110,6 +110,7 @@ function showDashboard() {
   const dashCoinsEl = document.getElementById('dash-coins');
   if (dashCoinsEl) dashCoinsEl.textContent = u.coin || 0;
   loadRank();
+  if (typeof updateDailyCheckinChip === 'function') updateDailyCheckinChip();
   updateNavAvatar();
   startLiveStats();
   startLeaderboardRealtime();
