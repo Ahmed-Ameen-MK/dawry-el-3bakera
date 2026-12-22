@@ -1,0 +1,18 @@
+#loader { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; background: radial-gradient(circle at 50% 40%, #241a5c, #05061c 70%); transition: opacity .8s, visibility .8s; }
+#loader.gone { opacity: 0; visibility: hidden; }
+.orbit { position: relative; width: 170px; height: 170px; }
+.orbit .ring-a, .orbit .ring-b { position: absolute; inset: 0; border-radius: 50%; border: 2px dashed var(--line); animation: spin 9s linear infinite; }
+.orbit .ring-b { inset: 18px; border: 2px solid transparent; border-top-color: var(--gold); border-bottom-color: var(--gold); animation: spin 2.2s linear infinite reverse; }
+.orbit .moon { position: absolute; inset: 42px; filter: drop-shadow(0 0 20px #ffcf70); animation: rock 2.4s ease-in-out infinite alternate; }
+.orbit i { position: absolute; font-style: normal; color: var(--gold2); animation: blink 1.4s ease-in-out infinite alternate; }
+.orbit i:nth-of-type(1) { top: -6px; left: 14px; }
+.orbit i:nth-of-type(2) { top: 40px; right: -14px; animation-delay: -.5s; }
+.orbit i:nth-of-type(3) { bottom: 4px; left: -8px; animation-delay: -.9s; }
+.load-track { width: min(240px, 60vw); height: 6px; border-radius: 9px; background: rgba(255,255,255,.1); overflow: hidden; }
+#load-bar { height: 100%; width: 0; background: linear-gradient(90deg, #d9922f, var(--gold2)); transition: width .25s; }
+#enter { opacity: 0; transform: translateY(14px); transition: .5s; }
+#enter.ready { opacity: 1; transform: none; animation: pulse 1.6s ease-in-out infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes rock { from { transform: rotate(-14deg); } to { transform: rotate(10deg); } }
+@keyframes blink { from { opacity: .2; transform: scale(.7); } to { opacity: 1; transform: scale(1.2); } }
+@keyframes pulse { 50% { box-shadow: 0 8px 44px rgba(242, 180, 70, .85); } }
