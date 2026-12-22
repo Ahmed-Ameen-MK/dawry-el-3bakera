@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#05061c">
+<title>فوازير رمضان — ليالي رمضان</title>
+<link rel="icon" type="image/png" href="/icon.png">
+<script src="/js/guard.js"></script>
+<link rel="stylesheet" href="/events/ramadan/css/scene.css">
+<link rel="stylesheet" href="/events/ramadan/css/loader.css">
+<link rel="stylesheet" href="/events/ramadan/css/main.css">
+<script src="/js/core.js"></script>
+<script src="/events/ramadan/js/config.js"></script>
+<script src="/events/ramadan/js/gate.js"></script>
+</head>
+<body class="game">
+<canvas id="sky" aria-hidden="true"></canvas>
+<div id="lanterns" aria-hidden="true"></div>
+
+<div id="trans" class="on" aria-label="جاري التحميل"><canvas id="lamp3d"></canvas><p>جاري التحميل…</p></div>
+<header class="top">
+  <a class="profile" id="profile" href="/myaccount" hidden>
+    <span class="avatar"><img id="p-img" alt="" hidden><span id="p-ico" aria-hidden="true">👤</span></span>
+    <b id="p-name"></b>
+  </a>
+  <div id="wallet" hidden>
+    <span class="chip" title="الكوينز"><img class="coin" src="../../coin.png" alt="كوينز" onerror="this.outerHTML='🪙'"> <b id="w-coin">0</b></span>
+    <span class="chip" title="نقاط الصدارة">🏅 <b id="w-level">0</b></span>
+  </div>
+  <div class="tools">
+    <button type="button" class="btn icon-btn" id="mute" aria-label="الصوت">🔊</button>
+    <a class="btn icon-btn" id="back" href="/" aria-label="رجوع">←</a>
+  </div>
+</header>
+
+<main data-game="fawazeer">
+  <section class="view on" id="view-intro"><div class="panel intro" id="intro"></div></section>
+  <section class="view" id="view-game">
+    <div class="stage millionaire">
+      <div class="panel">
+        <div class="stage-head">
+          <div><div id="fz-num"></div><span class="chip">معاك <b id="fz-bank">0</b> كوين</span></div>
+          <div class="timer"><span id="fz-time">45</span></div>
+        </div>
+        <div class="question" id="fz-q" aria-live="polite"></div>
+        <div class="options" id="fz-options"></div>
+        <div id="fz-hint" aria-live="polite"></div>
+        <div class="lifelines">
+          <button type="button" class="btn" data-life="friend">📞 اتصال بصديق<em>2</em></button>
+          <button type="button" class="btn" data-life="swap">🔄 تبديل<em>2</em></button>
+          <button type="button" class="btn" data-life="remove">✂️ استبعاد إجابة<em>2</em></button>
+          <button type="button" class="btn" id="fz-quit">🚪 انسحاب</button>
+        </div>
+      </div>
+      <ol id="fz-ladder" aria-label="سلم الجوايز"></ol>
+    </div>
+  </section>
+</main>
+
+<div id="modal" role="dialog" aria-modal="true"><div class="box"><div id="modal-body"></div><div id="modal-actions"></div></div></div>
+<div id="confetti" aria-hidden="true"></div>
+
+<script src="/events/ramadan/js/scene.js"></script>
+<script src="/events/ramadan/js/lamp.js"></script>
+<script src="/events/ramadan/js/sound.js"></script>
+<script src="/events/ramadan/js/account.js"></script>
+<script src="/events/ramadan/js/ui.js"></script>
+<script src="/events/ramadan/js/common.js"></script>
+<script src="/events/ramadan/js/fawazeer.js"></script>
+<script src="/events/ramadan/js/fawazeer-game.js"></script>
+<script src="/events/ramadan/js/play.js"></script>
+</body>
+</html>
