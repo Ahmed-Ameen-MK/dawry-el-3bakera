@@ -1,1 +1,20 @@
-
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;font-family:Tajawal,sans-serif;color:#fff4d6;text-align:center;overflow-x:hidden;background:radial-gradient(1px 1px at 20px 30px,#fff,transparent) 0 0/140px 120px,linear-gradient(#070b2a,#1d1650 60%,#4a2456) fixed}
+main{position:relative;z-index:2;max-width:620px;margin:auto;padding:90px 16px 160px}
+h1{font:700 clamp(3rem,13vw,5.5rem)/1.9 'Aref Ruqaa',serif;margin:0}
+.shine{background:linear-gradient(110deg,#d9a441 40%,#fffbe8 50%,#d9a441 60%) 100% 0/300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 2s linear infinite}
+@keyframes shine{to{background-position:-50% 0}}
+button,a{font:800 1rem Tajawal;color:#fff4d6;background:#2b2368;border:1px solid #d9a441;border-radius:14px;padding:13px 20px;margin:5px;cursor:pointer;text-decoration:none;display:inline-block;transition:.2s}
+button:hover:enabled{transform:translateY(-3px);box-shadow:0 0 18px #d9a44188}button:disabled{opacity:.35}
+.opts{display:grid;grid-template-columns:1fr 1fr}.ok{background:#14794a}.no{background:#9b2c3f}
+.ladder{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;direction:ltr}.ladder b{padding:3px 8px;border-radius:8px;background:#0005}.ladder b.on{background:#d9a441;color:#1d1650}
+@media(min-width:1000px){.ladder{position:fixed;left:20px;top:20px;flex-direction:column-reverse}}
+.moon{width:90px;height:90px;border-radius:50%;box-shadow:-22px 14px 0 0 #ffe29a;filter:drop-shadow(0 0 16px #ffd56b);animation:float 5s ease-in-out infinite alternate}
+.sky{position:fixed;top:25px;right:25px}@keyframes float{to{translate:0 14px;rotate:8deg}}
+.fog{position:fixed;z-index:1;pointer-events:none;top:25%;left:0;width:70vw;height:130px;border-radius:50%;background:#cfd4ff22;filter:blur(35px);animation:drift 28s linear infinite}
+.fog.two{top:65%;animation-duration:44s;animation-delay:-20s}@keyframes drift{from{translate:-80vw}to{translate:110vw}}
+#palm{position:fixed;bottom:0;left:-40px;width:min(300px,55vw);pointer-events:none;overflow:visible}
+.crown{transform-origin:150px 130px;animation:sway 4s ease-in-out infinite alternate}@keyframes sway{from{rotate:-4deg}to{rotate:5deg}}
+#loader{position:fixed;inset:0;z-index:9;background:#070b2a;display:grid;place-content:center;justify-items:center;gap:20px;transition:opacity .8s}#loader.out{opacity:0;pointer-events:none}
+#enter{animation:pop .6s 2s both}@keyframes pop{from{opacity:0;scale:.6}}
+@media(prefers-reduced-motion:reduce){*{animation-duration:0s!important;animation-iteration-count:1!important}}
