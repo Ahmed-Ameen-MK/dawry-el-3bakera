@@ -2,10 +2,14 @@
 window.Quiz = (function () {
   const { $, show, modal, confetti, options } = UI;
   const SECONDS = 180;
+  const PER = window.RAMADAN_CONFIG.quizQuestionSeconds;
+  const GAP = 850;
   const WIN = { coin: 80, level: 10 }, LOSE = { coin: 0, level: -3 };
-  let m = null, tick = null, deadline = 0, locked = false;
+  let m = null, tick = null, deadline = 0, qEnd = 0, locked = false;
 
-  const owns = () => (Account.match('quiz') || {}).id === m.id;
+  const owns = () => { const s = Account.match('quiz') || {}; return s.id === m.id && !s.over; };
+  // الأسئلة التي فات وقتها والصفحة متوقفة أو مقفولة تُحسب غلط
+  const missed = (from, to) => to > from ? Math.floor((to - from) / (PER * 1000 + GAP)) : 0;
   const outcome = s => s.right > s.wrong ? 'win' : s.right < s.wrong ? 'lose' : 'draw';
   const prize = r => r === 'win' ? WIN : r === 'lose' ? LOSE : { coin: 0, level: 0 };
 
@@ -25,23 +29,39 @@ window.Quiz = (function () {
     $('qz-num').textContent = `السؤال ${m.right + m.wrong + 1}`;
     $('qz-q').textContent = item[0];
     options($('qz-options'), item, answer);
+    qEnd = Date.now() + PER * 1000;
+    m.qEnd = qEnd;
+    Account.saveMatch('quiz', m);
+    run();
   }
   function answer(btn, opt) {
     if (locked || !m) return;
     if (!owns()) return abort();
     locked = true;
     [...$('qz-options').children].forEach(b => { b.disabled = true; if (b.dataset.ok) b.classList.add('right'); });
-    if (opt.ok) { m.right++; Sound.right(); } else { m.wrong++; btn.classList.add('bad'); Sound.wrong(); }
+    if (opt && opt.ok) { m.right++; Sound.right(); } else { m.wrong++; if (btn) btn.classList.add('bad'); Sound.wrong(); }
     score();
     Account.saveMatch('quiz', m);
     const current = m;
     setTimeout(() => { if (m === current) nextQuestion(); }, 850);
   }
   function run() {
-    const s = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+    if (!m) return;
+    const now = Date.now();
+    const s = Math.max(0, Math.ceil((deadline - now) / 1000));
     $('qz-time').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
     $('qz-time').parentElement.style.setProperty('--p', s / SECONDS);
     $('qz-time').parentElement.classList.toggle('hurry', s <= 20);
+    if (!locked) {
+      const left = Math.max(0, qEnd - now);
+      $('qz-qtime').textContent = Math.ceil(left / 1000);
+      $('qz-qbar').style.width = left / (PER * 1000) * 100 + '%';
+      $('qz-qbar').classList.toggle('hurry', left <= 5000);
+      if (!left) {
+        m.wrong += missed(qEnd, Math.min(now, deadline));
+        answer(null, null);
+      }
+    }
     if (!s) finish();
   }
   function finish() {
@@ -69,21 +89,13 @@ window.Quiz = (function () {
       m = { id: Date.now(), day: RamadanClock.day(), right: 0, wrong: 0, over: false,
             queue: Account.pick('quiz', RAMADAN_QUESTIONS, 120) };
       if (!Account.saveMatch('quiz', m)) { m = null; return false; }
-      show('view-quiz');
+      show('view-game');
       score();
-      nextQuestion();
       deadline = Date.now() + SECONDS * 1000;
-      run();
+      m.deadline = deadline;
+      nextQuestion();
       tick = setInterval(run, 250);
       return true;
-    },
-    settle() {
-      const old = Account.match('quiz');
-      if (old && !old.over) {
-        Account.saveMatch('quiz', { ...old, over: true });
-        const p = prize(outcome(old));
-        Account.reward(p.coin, p.level);
-      }
     },
     get playing() { return !!m; }
   };

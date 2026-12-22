@@ -216,9 +216,10 @@
     }
     ctx.globalAlpha = 1;
 
-    const size = Math.min(H * 0.55, W * 0.85);
-    palm(W * 0.97, size, -0.16, t, 0);
-    palm(W * 0.02, size * 0.68, 0.13, t, 2.4);
+    const narrow = W < 640;
+    const size = narrow ? Math.min(H * 0.36, W * 0.7) : Math.min(H * 0.55, W * 0.45);
+    palm(W * (narrow ? 1.04 : 0.97), size, -0.16, t, 0);
+    palm(W * (narrow ? -0.05 : 0.02), size * 0.68, 0.13, t, 2.4);
     for (const c of clouds) if (c.fog) { ctx.drawImage(c.img, c.x, c.y); ctx.drawImage(c.img, c.x - c.img.width, c.y); }
   }
 

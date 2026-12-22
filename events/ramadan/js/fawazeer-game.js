@@ -12,7 +12,7 @@ window.Fawazeer = (function () {
   let m = null, tick = null, deadline = 0, locked = false, item = null;
 
   const floor = step => step >= SAFE[1] ? LADDER[SAFE[1]] : step >= SAFE[0] ? LADDER[SAFE[0]] : 0;
-  const owns = () => (Account.match('fawazeer') || {}).id === m.id;
+  const owns = () => { const s = Account.match('fawazeer') || {}; return s.id === m.id && !s.over; };
 
   function ladder() {
     $('fz-ladder').innerHTML = LADDER.map((v, i) =>
@@ -164,17 +164,9 @@ window.Fawazeer = (function () {
       m = { id: Date.now(), day: RamadanClock.day(), step: 0, over: false, used: {}, lives: { friend: 2, swap: 2, remove: 2 },
             queue: Account.pick('fawazeer', FAWAZEER, LADDER.length + 2) };
       if (!Account.saveMatch('fawazeer', m)) { m = null; return false; }
-      show('view-fawazeer');
+      show('view-game');
       nextQuestion();
       return true;
-    },
-    // ماتش اتقفل في نصه → يتحسب على آخر محطة أمان
-    settle() {
-      const old = Account.match('fawazeer');
-      if (old && !old.over) {
-        Account.saveMatch('fawazeer', { ...old, over: true });
-        Account.reward(floor(old.step), 0);
-      }
     },
     get playing() { return !!m; }
   };

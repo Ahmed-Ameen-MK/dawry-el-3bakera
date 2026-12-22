@@ -8,7 +8,7 @@ window.Account = (function () {
   let busy = null;
 
   async function fetchRow() {
-    const r = await sbFetch(`/rest/v1/system?id=eq.${encodeURIComponent(user.id)}&select=coin,level,status,name`, { method: 'GET' });
+    const r = await sbFetch(`/rest/v1/system?id=eq.${encodeURIComponent(user.id)}&select=coin,level,status,name,avatar_url`, { method: 'GET' });
     return Array.isArray(r) && r[0] ? r[0] : null;
   }
   function remember(row) {
@@ -56,6 +56,20 @@ window.Account = (function () {
     return busy;
   }
 
+  // شراء: لا يتم إلا لو الرصيد الحقيقي يكفي والخصم نجح
+  async function spend(cost, gainCoin, gainLevel) {
+    if (!user || !await flush()) return 'offline';
+    const row = await fetchRow();
+    if (!row) return 'offline';
+    remember(row);
+    if ((row.coin || 0) < cost) return 'poor';
+    const next = { coin: row.coin - cost + gainCoin, level: (row.level || 0) + gainLevel };
+    const res = await sbFetch(`/rest/v1/system?id=eq.${encodeURIComponent(user.id)}`, { method: 'PATCH', body: JSON.stringify(next) }, 0);
+    if (!Array.isArray(res) || !res.length) return 'offline';
+    remember(next);
+    return 'ok';
+  }
+
   // أسئلة لم يرها اللاعب
   function pick(name, pool, count) {
     let seen = read(key('seen_' + name), []);
@@ -72,9 +86,31 @@ window.Account = (function () {
     if (!seen.includes(index)) { seen.push(index); write(key('seen_' + name), seen); }
   }
 
+  // ماتش اتقفل في نصه: يتحسب من أي صفحة
+  function settle() {
+    const f = read(key('match_fawazeer'), null);
+    if (f && !f.over) {
+      write(key('match_fawazeer'), { ...f, over: true });
+      reward(f.step >= 9 ? 500 : f.step >= 4 ? 100 : 0, 0); // محطات الأمان
+    }
+    const q = read(key('match_quiz'), null);
+    if (q && !q.over) {
+      // قفل الصفحة لا ينقذ: باقي الوقت كله يُحسب أسئلة غلط
+      const step = window.RAMADAN_CONFIG.quizQuestionSeconds * 1000 + 850;
+      const rest = q.qEnd && q.deadline ? 1 + Math.max(0, Math.floor((q.deadline - q.qEnd) / step)) : 0;
+      const wrong = q.wrong + rest;
+      write(key('match_quiz'), { ...q, wrong, over: true });
+      if (q.right > wrong) reward(80, 10);
+      else if (q.right < wrong) reward(0, -3);
+    }
+  }
+
   return {
+    settle,
     get user() { return user; },
-    refresh, reward, flush, pick, markSeen,
+    refresh, reward, flush, spend, pick, markSeen,
+    boxOpened: season => read(key('box'), null) === season,
+    setBoxOpened: season => write(key('box'), season),
     match: name => read(key('match_' + name), null),
     saveMatch: (name, m) => write(key('match_' + name), m),
     playedToday: name => (read(key('match_' + name), null) || {}).day === RamadanClock.day()
