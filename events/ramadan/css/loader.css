@@ -1,18 +1,26 @@
-#loader { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; background: radial-gradient(circle at 50% 40%, #241a5c, #05061c 70%); transition: opacity .8s, visibility .8s; }
-#loader.gone { opacity: 0; visibility: hidden; }
-.orbit { position: relative; width: 170px; height: 170px; }
-.orbit .ring-a, .orbit .ring-b { position: absolute; inset: 0; border-radius: 50%; border: 2px dashed var(--line); animation: spin 9s linear infinite; }
-.orbit .ring-b { inset: 18px; border: 2px solid transparent; border-top-color: var(--gold); border-bottom-color: var(--gold); animation: spin 2.2s linear infinite reverse; }
-.orbit .moon { position: absolute; inset: 42px; filter: drop-shadow(0 0 20px #ffcf70); animation: rock 2.4s ease-in-out infinite alternate; }
-.orbit i { position: absolute; font-style: normal; color: var(--gold2); animation: blink 1.4s ease-in-out infinite alternate; }
-.orbit i:nth-of-type(1) { top: -6px; left: 14px; }
-.orbit i:nth-of-type(2) { top: 40px; right: -14px; animation-delay: -.5s; }
-.orbit i:nth-of-type(3) { bottom: 4px; left: -8px; animation-delay: -.9s; }
-.load-track { width: min(240px, 60vw); height: 6px; border-radius: 9px; background: rgba(255,255,255,.1); overflow: hidden; }
-#load-bar { height: 100%; width: 0; background: linear-gradient(90deg, #d9922f, var(--gold2)); transition: width .25s; }
-#enter { opacity: 0; transform: translateY(14px); transition: .5s; }
-#enter.ready { opacity: 1; transform: none; animation: pulse 1.6s ease-in-out infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
-@keyframes rock { from { transform: rotate(-14deg); } to { transform: rotate(10deg); } }
-@keyframes blink { from { opacity: .2; transform: scale(.7); } to { opacity: 1; transform: scale(1.2); } }
+/* شاشة البداية (صورة التصميم) */
+#splash { position: fixed; inset: 0; z-index: 60; overflow: hidden; background: #0c1244; transition: opacity .8s, visibility .8s; }
+#splash .art { position: absolute; left: 50%; top: 50%; width: max(100vw, 177.8vh); aspect-ratio: 16 / 9; transform: translate(-50%, -50%); }
+#splash img { width: 100%; height: 100%; display: block; }
+.spin-ring { position: absolute; left: 92.5%; top: 87%; width: 4.6%; aspect-ratio: 1; border-radius: 50%; border: 2px solid transparent; border-top-color: #fff6d0; animation: turn 1s linear infinite; }
+#splash #enter { position: absolute; left: 50%; bottom: max(28px, 6vh); transform: translateX(-50%); white-space: nowrap; opacity: 0; visibility: hidden; transition: opacity .5s; z-index: 2; }
+#splash #enter.ready { opacity: 1; visibility: visible; animation: pulse 1.6s ease-in-out infinite; }
+#splash.gone { opacity: 0; visibility: hidden; }
+/* على الشاشات الطولية: الهلال كامل والسلسلة من أعلى الشاشة */
+@media (max-aspect-ratio: 1/1) {
+  #splash .art { top: 0; width: 290vw; transform: translateX(-50%); -webkit-mask: linear-gradient(#000 80%, transparent); mask: linear-gradient(#000 80%, transparent); }
+  .spin-ring { display: none; }
+}
+
+/* انتقال الفانوس المرسوم بخطوط بيضاء */
+#trans { position: fixed; inset: 0; z-index: 55; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(3, 4, 20, .9); opacity: 0; visibility: hidden; transition: opacity .45s, visibility .45s; }
+#trans.on { opacity: 1; visibility: visible; }
+#lamp3d { --w: min(300px, 72vw, 52vh); width: var(--w); height: calc(var(--w) * 1.15); flex: none; }
+#trans p { color: #fff; letter-spacing: .5px; font-size: 14px; animation: fade 1s ease-in-out infinite alternate; }
+/* أثناء صورة البداية لا تظهر طبقة الفانوس قبل وقتها */
+body.splashing #trans { z-index: 61; }
+body.splashing.ready #trans { opacity: 0; visibility: hidden; }
+
+@keyframes turn { to { transform: rotate(360deg); } }
 @keyframes pulse { 50% { box-shadow: 0 8px 44px rgba(242, 180, 70, .85); } }
+@keyframes fade { from { opacity: .4; } }

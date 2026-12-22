@@ -28,8 +28,7 @@ body { font-family: 'Cairo', sans-serif; color: var(--ink); min-height: 100vh; l
   -webkit-background-clip: text; background-clip: text; color: transparent;
   animation: shine 2s linear infinite;
 }
-.calligraphy .w1 { font-size: clamp(64px, 17vw, 130px); transform: translateX(8%); }
-.calligraphy .w2 { font-size: clamp(54px, 14vw, 106px); margin-top: -.55em; transform: translateX(-14%); }
+.calligraphy span { white-space: nowrap; font-size: clamp(38px, 11.5vw, 108px); line-height: 1.9; }
 @keyframes shine { 0% { background-position: 130% 0, 0 0; } 65%, 100% { background-position: -30% 0, 0 0; } }
 
 .btn { font: 700 15px 'Cairo', sans-serif; color: var(--ink); background: rgba(255,255,255,.07); border: 1px solid var(--line); border-radius: 999px; padding: 11px 26px; cursor: pointer; transition: transform .2s, filter .2s; text-decoration: none; display: inline-block; }
@@ -37,5 +36,9 @@ body { font-family: 'Cairo', sans-serif; color: var(--ink); min-height: 100vh; l
 .btn.gold { background: linear-gradient(135deg, var(--gold2), var(--gold) 45%, #d9922f); color: #3a2100; border: 0; box-shadow: 0 8px 28px rgba(242, 170, 60, .4); }
 button:focus-visible, a:focus-visible { outline: 3px solid #7ee7dd; outline-offset: 2px; }
 
-@media (max-width: 640px) { .lantern svg { width: 30px; } .lantern .cord { height: calc(var(--len) * .45); } .l3 { display: none; } }
+@media (max-width: 640px), (max-height: 500px) {
+  #lanterns { position: absolute; top: 58px; }
+  .lantern svg { width: 26px; } .lantern .cord { height: 8px; } .l3, .l4 { display: none; }
+  .l0 { right: 3%; } .l1 { left: 3%; right: auto; }
+}
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-iteration-count: 1 !important; transition: none !important; } }
