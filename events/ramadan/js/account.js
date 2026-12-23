@@ -103,14 +103,22 @@ window.Account = (function () {
       if (q.right > wrong) reward(80, 10);
       else if (q.right < wrong) reward(0, -3);
     }
+    for (const name of ['memory', 'words']) {
+      const r = read(key('match_' + name), null);
+      if (r && !r.over) {
+        write(key('match_' + name), { ...r, over: true });
+        const lose = window.RAMADAN_CONFIG.open.lose;
+        reward(lose.coin, lose.level);
+      }
+    }
   }
 
   return {
     settle,
     get user() { return user; },
     refresh, reward, flush, spend, pick, markSeen,
-    boxOpened: season => read(key('box'), null) === season,
-    setBoxOpened: season => write(key('box'), season),
+    boxOpened: season => read('rmd_box', null) === season,
+    setBoxOpened: season => write('rmd_box', season),
     match: name => read(key('match_' + name), null),
     saveMatch: (name, m) => write(key('match_' + name), m),
     playedToday: name => (read(key('match_' + name), null) || {}).day === RamadanClock.day()

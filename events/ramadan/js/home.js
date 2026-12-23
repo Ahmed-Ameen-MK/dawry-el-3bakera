@@ -6,8 +6,8 @@
   let opening = false;
 
   function cards() {
-    for (const name of ['fawazeer', 'quiz']) {
-      const card = $('card-' + name), done = Account.user && Account.playedToday(name);
+    for (const card of document.querySelectorAll('.game-card')) {
+      const done = Account.user && 'daily' in card.dataset && Account.playedToday(card.dataset.game);
       card.classList.toggle('done', !!done);
       card.querySelector('.play').textContent = !Account.user ? 'سجّل دخولك للعب' : done ? 'لعبت مباراة اليوم — عد غداً' : 'ابدأ اللعب';
     }
@@ -26,14 +26,18 @@
     $('cd-s').textContent = String(left % 60).padStart(2, '0');
     $('qadr').classList.toggle('opened', !!opened);
     const btn = $('qadr-open');
-    btn.disabled = opening || opened || !s.open;
-    btn.textContent = opened ? 'فتحت الصندوق ✨' : s.open ? `افتح بـ ${AR(BOX.cost)} كوين` : `مقفول — يتطلب ${AR(BOX.cost)} كوين`;
-    $('qadr-note').textContent = opened ? 'تقبّل الله منكم' : s.open ? 'الصندوق جاهز للفتح!' : `يفتح يوم ${AR(BOX.day)} رمضان، باقي على فتحه:`;
+    btn.hidden = !s.open || !!opened;     // لا يظهر أي زر قبل الموعد
+    btn.disabled = opening;
+    const img = $('qadr-img'), src = `/events/ramadan/files/${s.open ? 'opened' : 'closed'}-box.png?v=1`;
+    if (img.getAttribute('src') !== src) img.src = src;
+    $('countdown').hidden = s.open;
+    $('qadr-note').textContent = opened ? 'فتحت الصندوق، تقبّل الله منكم ✨' : s.open ? 'الصندوق جاهز للفتح!' : `يفتح يوم ${AR(BOX.day)} رمضان، باقي على فتحه:`;
+    $('qadr-cost').textContent = AR(BOX.cost);
   }
 
   async function openBox() {
     const s = RamadanClock.box(BOX.day);
-    if (!s.open || Account.boxOpened(s.season)) return;
+    if (opening || !s.open || Account.boxOpened(s.season)) return;
     opening = true; box();
     const res = await Account.spend(BOX.cost, BOX.coin, BOX.level);
     opening = false;
@@ -56,9 +60,9 @@
   document.querySelectorAll('.game-card .play').forEach(a => {
     a.onclick = e => {
       e.preventDefault();
-      const name = a.closest('[data-game]').dataset.game;
+      const card = a.closest('[data-game]');
       if (!Account.user) { location.href = '/'; return; }
-      if (Account.playedToday(name)) return modal('<h3>🌙 لعبت مباراة اليوم</h3><p>ليك ماتش واحد كل يوم، تعالى بكرة.</p>', [{ text: 'تمام', kind: 'gold' }]);
+      if ('daily' in card.dataset && Account.playedToday(card.dataset.game)) return modal('<h3>🌙 لعبت مباراة اليوم</h3><p>ليك ماتش واحد كل يوم، تعالى بكرة.</p>', [{ text: 'تمام', kind: 'gold' }]);
       App.go(a.getAttribute('href'));
     };
   });
@@ -66,7 +70,7 @@
   async function boot() {
     let seen = false;
     try { seen = sessionStorage.getItem('rmd_splash') === '1'; } catch (e) {}
-    const splash = $('splash'), trans = $('trans'), enter = $('enter');
+    const splash = $('splash'), trans = $('trans');
     if (seen) splash.remove();
     else {
       // المرحلة ١: صورة التصميم، المرحلة ٢: تعتيم وفانوس
@@ -83,14 +87,10 @@
     await App.wait(Math.max(0, (seen ? 900 : 2800) - (Date.now() - started)));
     Lamp.hide();
     if (seen) return;
-    document.body.classList.add('ready');
-    enter.disabled = false;
-    enter.classList.add('ready');
-    enter.onclick = () => {
-      Sound.intro();
-      splash.classList.add('gone');
-      try { sessionStorage.setItem('rmd_splash', '1'); } catch (e) {}
-    };
+    // تفتح الصفحة على طول؛ والصوت مع أول لمسة لأن المتصفح يمنعه قبلها
+    splash.classList.add('gone');
+    addEventListener('pointerdown', () => Sound.intro(), { once: true });
+    try { sessionStorage.setItem('rmd_splash', '1'); } catch (e) {}
   }
   boot();
 })();
