@@ -1,0 +1,21 @@
+#mem-board { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; max-width: 640px; margin: 0 auto; perspective: 900px; }
+.mem { position: relative; aspect-ratio: 4 / 5; border: 0; background: none; cursor: pointer; transform-style: preserve-3d; transition: transform .45s; font-family: 'Cairo', sans-serif; }
+.mem > span { position: absolute; inset: 0; border-radius: 14px; backface-visibility: hidden; -webkit-backface-visibility: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.mem .back { background: repeating-linear-gradient(45deg, rgba(242,197,102,.14) 0 8px, transparent 8px 16px), linear-gradient(160deg, #3a2a80, #1b1650); border: 2px solid var(--gold); font-size: clamp(22px, 6vw, 36px); }
+.mem .face { transform: rotateY(180deg); background: linear-gradient(160deg, #3d3f8f, #232561); border: 2px solid var(--line); padding: 4px; }
+.mem .face svg { width: 92%; min-height: 0; }
+.mem .face small { color: var(--gold2); font-weight: 700; font-size: clamp(10px, 2.6vw, 14px); white-space: nowrap; }
+.mem.up { transform: rotateY(180deg); }
+.mem.match .face { border-color: #3ee08f; box-shadow: 0 0 18px rgba(62,224,143,.55); }
+
+#word-board { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; max-width: 560px; margin: 0 auto; direction: ltr; touch-action: none; user-select: none; -webkit-user-select: none; }
+#word-board button { aspect-ratio: 1; min-width: 0; padding: 0; font: 700 clamp(13px, 4.2vw, 22px) 'Cairo', sans-serif; line-height: 1; color: var(--ink); background: rgba(255,255,255,.08); border: 1px solid var(--line); border-radius: 7px; cursor: pointer; }
+#word-board button.sel { background: var(--gold); color: #2c1800; }
+#word-board button.hit { background: #2fbf74; border-color: #9dffc8; animation: beat .5s ease-in-out 4 alternate; }
+#word-board button.miss { background: #c94a5a; }
+
+@media (max-width: 560px) {
+  #mem-board { grid-template-columns: repeat(4, 1fr); gap: 7px; }
+  .game .stage.panel { padding: 10px; }
+  .game main { padding-left: 8px; padding-right: 8px; }
+}
