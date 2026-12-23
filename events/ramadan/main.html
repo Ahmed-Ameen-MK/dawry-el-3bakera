@@ -23,7 +23,6 @@
     <img src="/events/ramadan/files/loading.webp" alt="">
     <span class="spin-ring" aria-hidden="true"></span>
   </div>
-  <button type="button" class="btn gold" id="enter" disabled>ادخل ليالي رمضان 🌙</button>
 </div>
 <div id="trans" class="on" aria-label="جاري التحميل"><canvas id="lamp3d"></canvas><p>جاري التحميل…</p></div>
 <header class="top">
@@ -49,30 +48,49 @@
       <div id="guest" hidden><a class="btn gold" href="/">سجّل دخولك واجمع الجوايز</a></div>
     </div>
     <div class="cards">
-      <article class="game-card" id="card-fawazeer" data-game="fawazeer">
+      <article class="game-card" id="card-fawazeer" data-game="fawazeer" data-daily>
         <span class="emblem" aria-hidden="true">🏮</span>
         <h2>فوازير رمضان</h2>
         <p>اطلع السلم فزورة فزورة، ومعاك وسايل مساعدة</p>
         <span class="reward">لحد ١٠٠٠ كوين</span>
         <a class="btn gold play" href="fawazeer.html">ابدأ اللعب</a>
       </article>
-      <article class="game-card" id="card-quiz" data-game="quiz">
+      <article class="game-card" id="card-quiz" data-game="quiz" data-daily>
         <span class="emblem" aria-hidden="true">🕌</span>
         <h2>المسابقة الدينية</h2>
         <p>٣ دقايق: خلّي الصح يغلب الغلط</p>
         <span class="reward">+١٠ صدارة و ٨٠ كوين</span>
         <a class="btn gold play" href="quiz.html">ابدأ اللعب</a>
       </article>
+      <article class="game-card" id="card-memory" data-game="memory">
+        <span class="emblem" aria-hidden="true">🍲</span>
+        <h2>ذاكرة السحور</h2>
+        <p>طابق أكلات رمضان قبل الأذان</p>
+        <span class="reward">+٣ صدارة و ٥ كوين — بلا حدود</span>
+        <a class="btn gold play" href="memory.html">ابدأ اللعب</a>
+      </article>
+      <article class="game-card" id="card-words" data-game="words">
+        <span class="emblem" aria-hidden="true">🔎</span>
+        <h2>دوّر على رمضان</h2>
+        <p>الكلمة مستخبية وسط الحروف</p>
+        <span class="reward">+٣ صدارة و ٥ كوين — بلا حدود</span>
+        <a class="btn gold play" href="words.html">ابدأ اللعب</a>
+      </article>
     </div>
     <section class="qadr panel" id="qadr">
-      <div class="chest" aria-hidden="true"><span class="rays"></span><span class="lid"></span><span class="body"></span><span class="lock">🔒</span></div>
-      <h2>صندوق ليلة القدر</h2>
-      <p id="qadr-note">يفتح يوم ٢٠ رمضان</p>
-      <div class="countdown" id="countdown">
-        <div><b id="cd-d">0</b><small>يوم</small></div><div><b id="cd-h">00</b><small>ساعة</small></div>
-        <div><b id="cd-m">00</b><small>دقيقة</small></div><div><b id="cd-s">00</b><small>ثانية</small></div>
+      <span class="cost chip">يتطلب <b id="qadr-cost">٢٥٠٠</b> <img class="coin" src="../../coin.png" alt="كوين" onerror="this.outerHTML='🪙'"></span>
+      <div class="qadr-row">
+        <img id="qadr-img" src="/events/ramadan/files/closed-box.png?v=1" alt="صندوق ليلة القدر" width="150" height="150">
+        <div class="qadr-text">
+          <h2>صندوق ليلة القدر</h2>
+          <p id="qadr-note">يفتح يوم ٢٠ رمضان</p>
+          <div class="countdown" id="countdown">
+            <div><b id="cd-d">0</b><small>يوم</small></div><div><b id="cd-h">00</b><small>ساعة</small></div>
+            <div><b id="cd-m">00</b><small>دقيقة</small></div><div><b id="cd-s">00</b><small>ثانية</small></div>
+          </div>
+          <button type="button" class="btn gold" id="qadr-open" hidden>افتح الصندوق</button>
+        </div>
       </div>
-      <button type="button" class="btn gold" id="qadr-open" disabled>مقفول</button>
     </section>
   </section>
 </main>
