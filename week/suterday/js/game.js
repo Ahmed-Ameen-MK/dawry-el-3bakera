@@ -21,7 +21,11 @@ function update(dt){
   fox.x+=speed()*dt;const old=fox.y;fox.vy+=2100*dt;fox.y+=fox.vy*dt;fox.ground=false;fox.coyote-=dt;
   for(const p of P)if(fox.x>p.x-12&&fox.x<p.x+W[p.ty]+12&&fox.vy>=0&&old<=p.y+2&&fox.y>=p.y){fox.y=p.y;fox.vy=0;fox.ground=true;fox.coyote=.12}
   if(fox.y>850){reset();return} // السقوط: العملات ترجع صفر واللعبة من الأول
-  coins=coins.filter(c=>c.x>fox.x-600&&(Math.hypot(c.x-fox.x,c.y-(fox.y-80))>75||!(++score,Week.earn(1),Week.score(score))));
+  coins=coins.filter(c=>{
+    if(c.x<=fox.x-600)return false;
+    if(Math.hypot(c.x-fox.x,c.y-(fox.y-80))>75)return true;
+    score++;Week.earn(1);Week.score(score);return false; // العملة تتحسب مرة واحدة وتختفي
+  });
   extend();while(P.length>2&&P[0].x+400<fox.x-500)P.shift();
   cam=fox.x-420;
   if(goal&&fox.ground&&fox.x>goal.x+150)end('مبروك! صمدت 5 دقائق ووصلت للكنز، وجمعت '+score+' عملة','العب مرة ثانية');
