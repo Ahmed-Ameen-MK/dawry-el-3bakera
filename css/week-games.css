@@ -17,3 +17,7 @@
 .wg-play:disabled{background:#3a3f63;color:#aab0d6;cursor:default}
 .wg-msg{color:#ffd45e;font-weight:700;margin-top:6px;min-height:20px}
 @media(max-width:520px){.week-games{padding:0 14px}.wg-card{height:300px}.wg-info h3{font-size:28px}}
+/* الأسهم فوق كل الطبقات، وصندوق العنوان لا يحجب الضغط */
+.wg-arrow{z-index:3}
+.wg-info{pointer-events:none;z-index:1;padding-inline:64px}
+.wg-play{pointer-events:auto}
