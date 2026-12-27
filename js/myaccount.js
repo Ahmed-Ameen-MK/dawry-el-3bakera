@@ -202,34 +202,24 @@ async function uploadAvatar(event) {
 
 // ── saveProfileEdit ───────────────────────
 async function saveProfileEdit() {
-  const newEmail = document.getElementById('edit-email').value.trim();
-  const newPass  = document.getElementById('edit-pass').value.trim();
+  const newEmail = document.getElementById('edit-email').value.trim().toLowerCase();
   const msgEl    = document.getElementById('edit-msg');
-  if (!newEmail && !newPass) return showMsg(msgEl, 'أدخل بريداً أو كلمة مرور جديدة للتعديل', 'error');
+  if (!newEmail) return showMsg(msgEl, 'أدخل البريد الجديد', 'error');
 
-  if (newEmail) {
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(newEmail)) return showMsg(msgEl, 'صيغة البريد الإلكتروني غير صحيحة (مثال: user@example.com)', 'error');
-    const check = await sbFetch(`/rest/v1/system?email=eq.${encodeURIComponent(newEmail)}&select=id`);
-    if (check && check.length > 0 && check[0].id !== currentUser.id) return showMsg(msgEl, 'هذا البريد مستخدم من قبل حساب آخر', 'error');
-  }
-  if (newPass) {
-    if (/[<:=>]/.test(newPass)) return showMsg(msgEl, 'كلمة المرور لا يجب أن تحتوي على الرموز: < : = >', 'error');
-    if (newPass.length < 6) return showMsg(msgEl, 'كلمة المرور يجب أن تكون 6 أحرف على الأقل', 'error');
-  }
+  const emailRegex = /^[^\s@*]+@[^\s@*]+\.[^\s@*]+$/;
+  if (!emailRegex.test(newEmail)) return showMsg(msgEl, 'صيغة البريد الإلكتروني غير صحيحة (مثال: user@example.com)', 'error');
+  const pattern = newEmail.replace(/[\\%_]/g, '\\$&');
+  const check = await sbFetch(`/rest/v1/system?email=ilike.${encodeURIComponent(pattern)}&select=id`);
+  if (!Array.isArray(check)) return showMsg(msgEl, 'حدث خطأ أثناء الحفظ، حاول مرة أخرى', 'error');
+  if (check.length > 0 && check[0].id !== currentUser.id) return showMsg(msgEl, 'هذا البريد مستخدم من قبل حساب آخر', 'error');
 
   showMsg(msgEl, 'جاري الحفظ...', 'info');
-  const updates = {};
-  if (newEmail) updates.email = newEmail;
-  if (newPass)  updates.password = newPass;
-
-  const res = await sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, { method:'PATCH', body:JSON.stringify(updates) });
-  if (res !== null) {
-    if (newEmail) currentUser.email = newEmail;
+  const res = await sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, { method:'PATCH', body:JSON.stringify({ email: newEmail }) });
+  if (Array.isArray(res) && res.length) {
+    currentUser.email = newEmail;
     localStorage.setItem('genius_user', JSON.stringify(currentUser));
     showMsg(msgEl, 'تم حفظ التعديلات بنجاح!', 'success');
     document.getElementById('edit-email').value = '';
-    document.getElementById('edit-pass').value = '';
     loadProfile();
   } else {
     showMsg(msgEl, 'حدث خطأ أثناء الحفظ، حاول مرة أخرى', 'error');

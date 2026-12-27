@@ -483,20 +483,19 @@ async function sendBuyOffer() {
 
 const saved = localStorage.getItem('genius_user');
 
-// Handle OAuth callback (Google or GitHub) — both use same hash params from Supabase
-if (window.location.hash && window.location.hash.includes('access_token')) {
-  const _hashParams = new URLSearchParams(window.location.hash.substring(1));
-  const _accessToken = _hashParams.get('access_token');
+if (window.location.hash.includes('error_description')) {
+  history.replaceState(null, '', window.location.pathname);
+  authMsg('تعذّر التسجيل، حاول مرة أخرى.', 'error');
+}
 
-  // Try GitHub first (checks provider in user metadata), then fallback to Google
-  handleGithubCallback(_accessToken).then(ok => {
-    if (ok) return;
-    return handleGoogleCallback(_accessToken).then(ok2 => {
-      if (!ok2 && saved) {
-        try { currentUser = JSON.parse(saved); showDashboard(); }
-        catch(e) { localStorage.removeItem('genius_user'); }
-      }
-    });
+// رجوع من Google / GitHub / Discord
+if (window.location.hash && window.location.hash.includes('access_token')) {
+  const _accessToken = new URLSearchParams(window.location.hash.substring(1)).get('access_token');
+  handleAuthCallback(_accessToken).then(ok => {
+    if (!ok && saved) {
+      try { currentUser = JSON.parse(saved); showDashboard(); }
+      catch(e) { localStorage.removeItem('genius_user'); }
+    }
   });
 } else if (saved) {
   try {
