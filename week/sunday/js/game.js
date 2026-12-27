@@ -22,21 +22,40 @@ const COL={r:['#ff5570','#f5234a','#c50f35'],b:['#35b8ff','#0795f5','#0670c4'],g
 const SHAPES=['1','11','1/1','111','1/1/1','1111','1/1/1/1','11111','1/1/1/1/1','11/11','111/111','11/11/11','111/111/111',
  '10/11','01/11','11/10','11/01','100/111','001/111','111/100','111/001','10/10/11','01/01/11','11/10/10','11/01/01',
  '010/111','111/010','10/11/10','01/11/01','110/011','011/110','10/11/01','01/11/10'];
-const START=['.rb..yr.','rbg..rgg','ygg.ppyg','yy.gpboo','bb.ypbo.','........','rb....o.','rbg..oop'];
-const make=(s,c)=>{const m=s.split('/');return{c,w:m[0].length,h:m.length,cells:m.flatMap((row,y)=>[...row].flatMap((v,x)=>v==='1'?[[x,y]]:[]))}};
-let board,tray,score,coins,combo,high=+store('sunday_high')||0,drag=null,fx=[],beams=[],state='wait',sound=store('sunday_sound')!=='off',ac;
-function store(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch{return null}}
+const make=(s,c)=>{const m=s.split('/');return{id:s,rows:m.map(r=>[...r].reduce((a,v,x)=>v==='1'?a|1<<x:a,0)),c,w:m[0].length,h:m.length,cells:m.flatMap((row,y)=>[...row].flatMap((v,x)=>v==='1'?[[x,y]]:[]))}};
+// score = عدد المربعات المحطمة، و high أعلى سكور في الجلسة (يتصفر مع تحديث الصفحة لحد ما يتربط بقاعدة بيانات)
+let board,tray,score,high=0,clock=0,drag=null,fx=[],beams=[],state='wait',sound=true,ac;
 const fits=(p,cx,cy)=>p.cells.every(([x,y])=>cx+x>=0&&cy+y>=0&&cx+x<N&&cy+y<N&&!board[cy+y][cx+x]);
 const canPlace=p=>board.some((r,y)=>r.some((_,x)=>fits(p,x,y)));
+// هل يمكن وضع القطع كلها بترتيب ما؟ مع حساب الصفوف والأعمدة اللي تتمسح في النص (كل صف = رقم ثنائي)
+function solvable(rows,pieces,seen=new Set()){
+  if(!pieces.length)return true;
+  const key=rows.join()+'|'+pieces.map(p=>p.id).join();if(seen.has(key))return false;seen.add(key);
+  return pieces.some((p,i)=>{
+    const rest=pieces.filter((_,j)=>j!==i);
+    for(let y=0;y<=N-p.h;y++)for(let x=0;x<=N-p.w;x++){
+      if(p.rows.some((m,k)=>rows[y+k]&(m<<x)))continue;
+      const next=rows.slice();p.rows.forEach((m,k)=>next[y+k]|=m<<x);
+      const cols=next.reduce((a,b)=>a&b);
+      if(solvable(next.map(r=>r===255?0:r&~cols),rest,seen))return true;
+    }
+    return false;
+  });
+}
 function deal(){
   const keys=Object.keys(COL),pick=a=>a[Math.random()*a.length|0];
-  for(let i=0;i<50;i++){tray=[0,1,2].map(()=>make(pick(SHAPES),pick(keys)));if(tray.some(canPlace))return}
-  tray[0]=make('1',pick(keys));
+  const rows=board.map(r=>r.reduce((m,c,x)=>c?m|1<<x:m,0));
+  for(let i=0;i<300;i++){
+    // لو اللوحة زحمة ومالقيناش حل، نصغّر القطع المقترحة
+    const max=i<150?9:i<250?4:2,pool=SHAPES.filter(v=>v.split('1').length-1<=max);
+    tray=[0,1,2].map(()=>make(pick(pool),pick(keys)));
+    if(solvable(rows,tray))return;
+  }
+  tray=[0,1,2].map(()=>make('1',pick(keys))); // ثلاث مربعات مفردة لها حل دائماً
 }
 function reset(){
-  board=START.map(r=>[...r].map(v=>v==='.'?null:v));
-  tray=[make('10/11','g'),make('11/11','y'),make('010/111','p')];
-  score=coins=combo=0;fx=[];beams=[];drag=null;
+  board=Array.from({length:N},()=>Array(N).fill(null));
+  score=0;fx=[];beams=[];drag=null;deal();
 }
 function beep(f,d=.1,delay=0){
   if(!sound||!ac)return;const o=ac.createOscillator(),v=ac.createGain(),t=ac.currentTime+delay;
@@ -51,20 +70,20 @@ function burst(x,y,c){
   fx.push({x,y,vx:0,vy:0,color:COL[c][0],size:CELL,rot:0,life:.25,block:true});
 }
 function place(i,cx,cy){
-  const p=tray[i];p.cells.forEach(([x,y])=>board[cy+y][cx+x]=p.c);tray[i]=null;score+=p.cells.length;beep(320);
+  const p=tray[i];p.cells.forEach(([x,y])=>board[cy+y][cx+x]=p.c);tray[i]=null;beep(320);
   const rows=[...Array(N).keys()].filter(y=>board[y].every(Boolean)),cols=[...Array(N).keys()].filter(x=>board.every(r=>r[x]));
   const lines=rows.length+cols.length;
   if(lines){
-    combo++;score+=10*lines*lines+5*(combo-1);coins+=lines; // عملة لكل صف أو عمود يتمسح
     const gone=new Set();
     rows.forEach(y=>{beams.push({row:true,i:y,life:.55});for(let x=0;x<N;x++)gone.add(y*N+x)});
     cols.forEach(x=>{beams.push({row:false,i:x,life:.55});for(let y=0;y<N;y++)gone.add(y*N+x)});
     gone.forEach(k=>{const x=k%N,y=k/N|0;burst(GX+x*STEP+CELL/2,GY+y*STEP+CELL/2,board[y][x]);board[y][x]=null});
+    score+=gone.size;
     [520,660,880].forEach((f,j)=>beep(f,.18,j*.07));
-  }else combo=0;
-  if(score>high){high=score;store('sunday_high',high)}
+  }
+  high=Math.max(high,score);
   if(tray.every(v=>!v))deal();
-  if(!tray.some(v=>v&&canPlace(v))){state='over';setTimeout(()=>menu('انتهت المساحة! نقاطك: '+score+' — العملات: '+coins,[['العب مرة ثانية',start]]),900)}
+  if(!tray.some(v=>v&&canPlace(v))){state='over';setTimeout(()=>menu('انتهت المساحة! السكور: '+score,[['العب مرة ثانية',start]]),900)}
 }
 // ---------- الرسم ----------
 function box(x,y,w,h,r,fill,stroke,lw=2){g.beginPath();g.roundRect(x,y,w,h,r);if(fill){g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=lw;g.stroke()}}
@@ -74,6 +93,14 @@ function block(x,y,s,c){
   box(x,y,s,s,s*.12,dark);box(x+1,y+1,s-2,s-b*.7,s*.11,light);
   box(x+b*.7,y+b*.7,s-b*1.4,s-b*1.4,s*.08,grad(x,y,x+s,y+s,light,mid,mid));
 }
+// لمعة تعدّي على المربع من وقت للتاني
+function shine(x,y,s,delay){
+  const t=(clock+4-delay)%4;if(t>.6)return;const k=t/.6,a=Math.sin(k*Math.PI);
+  g.save();g.beginPath();g.roundRect(x,y,s,s,s*.12);g.clip();
+  const cx=x-s*.6+k*s*2.2;g.beginPath();g.moveTo(cx,y);g.lineTo(cx+s*.3,y);g.lineTo(cx-s*.2,y+s);g.lineTo(cx-s*.5,y+s);g.fillStyle=`rgba(255,255,255,${.55*a})`;g.fill();g.restore();
+  star(x+s*.8,y+s*.2,s*.16*a);
+}
+function star(x,y,r){if(r<=0)return;g.beginPath();for(let i=0;i<8;i++){const a=i*Math.PI/4,q=i%2?r*.22:r;g.lineTo(x+Math.cos(a)*q,y+Math.sin(a)*q)}g.fillStyle='#fff';g.fill()}
 function text(s,x,y,size,color,align='left'){g.font=`900 ${size}px system-ui,Arial`;g.textAlign=align;g.fillStyle=color;g.fillText(s,x,y)}
 function panel(x,y,w,h){box(x,y,w,h,14,'#8fc0ff22','#9cc8ff44')}
 function round(x,y,r){g.beginPath();g.arc(x,y,r,0,7);g.fillStyle=grad(x,y-r,x,y+r,'#6f9fe0','#3d68ad');g.fill();g.lineWidth=3;g.strokeStyle='#9cc4f5';g.stroke()}
@@ -92,11 +119,15 @@ function background(){
   // لوحة أعلى نتيجة
   g.beginPath();[[-5,150],[280,150],[297,159],[281,251],[-5,251]].forEach(p=>g.lineTo(...p));g.closePath();
   g.fillStyle=grad(0,150,0,251,'#2c5190','#1a356b');g.shadowColor='#ffc85a';g.shadowBlur=12;g.fill();g.shadowBlur=0;g.lineWidth=4;g.strokeStyle=grad(0,150,297,251,'#b8813a','#ffe49a','#b8813a');g.stroke();
+  // ضوء يلف على الحدود الذهبية
+  const edge=[[-5,150],[280,150],[297,159],[281,251],[-5,251]],glint=(clock*.35)%1;
+  g.save();g.shadowColor='#ffd76a';g.shadowBlur=16;g.strokeStyle='#fffbe0';g.lineWidth=4;g.lineCap='round';g.setLineDash([70,800]);g.lineDashOffset=-glint*870;g.stroke();g.restore();
+  star(280,150,13*Math.max(0,Math.sin(clock*2.6)));star(40,251,10*Math.max(0,Math.sin(clock*2.6+2)));
   g.drawImage(img.trophy,32,167);
   g.direction='ltr';text('HIGH SCORE',121,187,21,'#ffe2a0');text(String(high),120,229,36,'#ffe9b0');
   // العملات
   box(35,288,212,60,13,'#1d3a74','#5b86c8');g.drawImage(img.coin,52,302,32,36);
-  text(String(coins).padStart(2,'0'),94,329,29,'#ffe7a8');text('×',155,329,29,'#ffe7a8','center');text('عملة',230,328,29,'#ffe7a8','right');
+  text(String(score).padStart(2,'0'),94,329,29,'#ffe7a8');text('×',147,329,29,'#ffe7a8','center');text('سكور',230,328,29,'#ffe7a8','right');
   round(141,544,31);box(130,529,8,30,3,'#fff');box(145,529,8,30,3,'#fff');
   icons();
   box(402,63,541,540,14,'#24508f','#4d7fc4',3);
@@ -114,10 +145,11 @@ function target(){
 }
 function draw(dt){
   background();
-  board.forEach((r,y)=>r.forEach((c,x)=>c&&block(GX+x*STEP,GY+y*STEP,CELL,c)));
+  clock+=dt;
+  board.forEach((r,y)=>r.forEach((c,x)=>{if(c){block(GX+x*STEP,GY+y*STEP,CELL,c);shine(GX+x*STEP,GY+y*STEP,CELL,(x+y)*.08)}}));
   tray.forEach((p,i)=>{if(!p||drag?.i===i)return;const{s,x,y}=slot(i);
     g.save();g.shadowColor=COL[p.c][0];g.shadowBlur=22;g.beginPath();g.ellipse(TX,SLOTS[i]+5,p.w*s/2+12,9,0,0,7);g.strokeStyle='#ffffffcc';g.lineWidth=2;g.stroke();g.restore();
-    g.globalAlpha=canPlace(p)?1:.4;p.cells.forEach(([a,b])=>block(x+a*s,y+b*s,s-1,p.c));g.globalAlpha=1});
+    g.globalAlpha=canPlace(p)?1:.4;p.cells.forEach(([a,b])=>{block(x+a*s,y+b*s,s-1,p.c);shine(x+a*s,y+b*s,s-1,1.6+i*.3+(a+b)*.08)});g.globalAlpha=1});
   if(drag){const p=tray[drag.i],t=target();
     if(fits(p,t.cx,t.cy)){g.globalAlpha=.35;p.cells.forEach(([a,b])=>block(GX+(t.cx+a)*STEP,GY+(t.cy+b)*STEP,CELL,p.c));g.globalAlpha=1}
     p.cells.forEach(([a,b])=>block(t.x+a*STEP,t.y+b*STEP,CELL,p.c))}
@@ -143,13 +175,13 @@ function menu(title,buttons){
 }
 function resume(){state='play';$('msg').hidden=true}
 function start(){reset();resume()}
-function toggleSound(){sound=!sound;store('sunday_sound',sound?'on':'off')}
+function toggleSound(){sound=!sound}
 function pause(title){state='pause';drag=null;menu(title,[['كمّل',resume],['لعبة جديدة',start],...(title==='الإعدادات'?[[sound?'إيقاف الصوت':'تشغيل الصوت',()=>{toggleSound();pause(title)}]]:[])])}
 function pos(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*1344/r.width,y:(e.clientY-r.top)*756/r.height,touch:e.pointerType==='touch'}}
 const near=(p,x,y,r)=>Math.hypot(p.x-x,p.y-y)<r;
 cv.onpointerdown=e=>{
   if(state!=='play'||drag)return;ac??=new AudioContext();ac.resume();const p=pos(e);
-  if(near(p,141,544,45))return pause('متوقفة مؤقتاً — نقاطك: '+score);
+  if(near(p,141,544,45))return pause('متوقفة مؤقتاً — السكور: '+score);
   if(near(p,1221,58,30))return pause('الإعدادات');
   if(near(p,1285,58,30))return toggleSound();
   const i=SLOTS.findIndex((y,i)=>tray[i]&&p.x>1075&&p.y>y-125&&p.y<y+25);
@@ -164,5 +196,5 @@ cv.onpointercancel=()=>drag=null;
 let last=0;function loop(now){const dt=Math.min(.03,(now-last)/1000);last=now;draw(dt);requestAnimationFrame(loop)}
 (async()=>{try{
   if(!await isAdmin()&&!await isSunday())return menu('اللعبة تفتح يوم الأحد فقط 🔒',[]);
-  await load;reset();requestAnimationFrame(loop);menu('اسحب القطع إلى اللوحة، واملأ صفاً أو عموداً لتكسب عملة',[['ابدأ',resume]]);
+  await load;reset();requestAnimationFrame(loop);menu('اسحب القطع إلى اللوحة، واملأ صفاً أو عموداً لتحطم المربعات',[['ابدأ',resume]]);
 }catch{menu('تعذّر تشغيل اللعبة. تأكد من الاتصال ثم أعد تحميل الصفحة',[])}})();
