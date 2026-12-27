@@ -1,21 +1,5 @@
 const $=i=>document.getElementById(i),cv=$('c'),g=cv.getContext('2d');
 const img={};const load=Promise.all(['coin','trophy'].map(n=>new Promise((ok,no)=>{const i=new Image();i.onload=ok;i.onerror=no;i.src='assets/'+n+'.png';img[n]=i})));
-// الأحد بتوقيت القاهرة، والوقت من السيرفر حتى لا ينفع تغيير ساعة الجهاز
-async function isSunday(){
-  if(['localhost','127.0.0.1',''].includes(location.hostname))return true; // للتجربة المحلية فقط
-  const r=await fetch(location.href,{method:'HEAD',cache:'no-store'});
-  const now=new Date(Date.parse(r.headers.get('date'))+1000*(+r.headers.get('age')||0));
-  return new Intl.DateTimeFormat('en-US',{weekday:'long',timeZone:'Africa/Cairo'}).format(now)==='Sunday';
-}
-// الأدمن يدخل أي يوم: نفس فحص لوحة الإدارة (genius_user ثم status من قاعدة البيانات)
-async function isAdmin(){
-  try{
-    const u=JSON.parse(localStorage.getItem('genius_user')||'null');if(!u||!u.id)return false;
-    const key='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNwYmJ0c3JhYm9ocWFzcHF6c3BoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgwNTk4ODEsImV4cCI6MjA5MzYzNTg4MX0.SfgtGV2RpvmpthbR9D036bXWJZdBkDQFrUJbqsOjHsI';
-    const r=await fetch('https://spbbtsrabohqaspqzsph.supabase.co/rest/v1/system?id=eq.'+encodeURIComponent(u.id)+'&select=status',{headers:{apikey:key,Authorization:'Bearer '+key},cache:'no-store'});
-    const d=await r.json();return d?.[0]?.status==='admin';
-  }catch{return false}
-}
 const N=8,GX=410,GY=71,STEP=65.6,CELL=62,SLOTS=[262,408,556],TX=1205;
 const COL={r:['#ff5570','#f5234a','#c50f35'],b:['#35b8ff','#0795f5','#0670c4'],g:['#35e57a','#0cc955','#079c41'],y:['#ffdc3d','#ffc400','#d69500'],p:['#cc55ff','#ad1ff0','#8410bd'],o:['#ff9430','#ff7200','#cc5600']};
 // كل شكل صفوف مفصولة بـ /
@@ -23,7 +7,7 @@ const SHAPES=['1','11','1/1','111','1/1/1','1111','1/1/1/1','11111','1/1/1/1/1',
  '10/11','01/11','11/10','11/01','100/111','001/111','111/100','111/001','10/10/11','01/01/11','11/10/10','11/01/01',
  '010/111','111/010','10/11/10','01/11/01','110/011','011/110','10/11/01','01/11/10'];
 const make=(s,c)=>{const m=s.split('/');return{id:s,rows:m.map(r=>[...r].reduce((a,v,x)=>v==='1'?a|1<<x:a,0)),c,w:m[0].length,h:m.length,cells:m.flatMap((row,y)=>[...row].flatMap((v,x)=>v==='1'?[[x,y]]:[]))}};
-// score = عدد المربعات المحطمة، و high أعلى سكور في الجلسة (يتصفر مع تحديث الصفحة لحد ما يتربط بقاعدة بيانات)
+// score = عدد المربعات المحطمة، و high أعلى سكور للاعب (محفوظ في عمود sun-highscore)
 let board,tray,score,high=0,clock=0,drag=null,fx=[],beams=[],state='wait',sound=true,ac;
 const fits=(p,cx,cy)=>p.cells.every(([x,y])=>cx+x>=0&&cy+y>=0&&cx+x<N&&cy+y<N&&!board[cy+y][cx+x]);
 const canPlace=p=>board.some((r,y)=>r.some((_,x)=>fits(p,x,y)));
@@ -78,7 +62,7 @@ function place(i,cx,cy){
     rows.forEach(y=>{beams.push({row:true,i:y,life:.55});for(let x=0;x<N;x++)gone.add(y*N+x)});
     cols.forEach(x=>{beams.push({row:false,i:x,life:.55});for(let y=0;y<N;y++)gone.add(y*N+x)});
     gone.forEach(k=>{const x=k%N,y=k/N|0;burst(GX+x*STEP+CELL/2,GY+y*STEP+CELL/2,board[y][x]);board[y][x]=null});
-    score+=gone.size;
+    score+=gone.size;Week.earn(gone.size);Week.score(score);
     [520,660,880].forEach((f,j)=>beep(f,.18,j*.07));
   }
   high=Math.max(high,score);
@@ -194,7 +178,8 @@ cv.onpointerup=e=>{
 };
 cv.onpointercancel=()=>drag=null;
 let last=0;function loop(now){const dt=Math.min(.03,(now-last)/1000);last=now;draw(dt);requestAnimationFrame(loop)}
-(async()=>{try{
-  if(!await isAdmin()&&!await isSunday())return menu('اللعبة تفتح يوم الأحد فقط 🔒',[]);
-  await load;reset();requestAnimationFrame(loop);menu('اسحب القطع إلى اللوحة، واملأ صفاً أو عموداً لتحطم المربعات',[['ابدأ',resume]]);
-}catch{menu('تعذّر تشغيل اللعبة. تأكد من الاتصال ثم أعد تحميل الصفحة',[])}})();
+(async()=>{
+  await Week.enter({key:'sun',day:'Sunday',dayName:'الأحد'});
+  try{high=Week.best;await load;reset();requestAnimationFrame(loop);menu('اسحب القطع إلى اللوحة، واملأ صفاً أو عموداً لتحطم المربعات',[['ابدأ',resume]])}
+  catch{menu('تعذّر تشغيل اللعبة. أعد تحميل الصفحة',[])}
+})();
