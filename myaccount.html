@@ -35,9 +35,29 @@
   <aside class="ac-side">
     <div class="ac-cover">
       <a class="ac-flame" id="flame" href="/calendar" title="شعلة الحماس">
-        <svg viewBox="0 0 100 124" aria-hidden="true">
-          <path class="f-outer" d="M50 4C54 22 79 37 81 66c2 28-14 50-31 50S17 94 19 66c1-17 11-25 15-38 4 12 10 10 12 0 2-10 2-16 4-24z"/>
-          <path class="f-inner" d="M50 44c3 13 18 21 19 40 1 17-9 28-19 28S30 101 31 84c1-12 7-16 10-27 3 8 6 6 7-2 1-5 1-8 2-11z"/>
+        <svg class="flame-svg" viewBox="0 0 100 124" aria-hidden="true">
+          <defs>
+            <linearGradient id="fgOuter" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#ffb347"/>
+              <stop offset=".55" stop-color="#ff7a1a"/>
+              <stop offset="1" stop-color="#f0401f"/>
+            </linearGradient>
+            <linearGradient id="fgInner" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#ffe27a"/>
+              <stop offset="1" stop-color="#ffa628"/>
+            </linearGradient>
+            <radialGradient id="fgGlow" cx=".5" cy=".6" r=".5">
+              <stop offset="0" stop-color="#ff9a3c" stop-opacity=".45"/>
+              <stop offset="1" stop-color="#ff9a3c" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <ellipse class="f-glow" cx="50" cy="76" rx="48" ry="46" fill="url(#fgGlow)"/>
+          <g class="f-outer"><path d="M50 4C54 22 79 37 81 66c2 28-14 50-31 50S17 94 19 66c1-17 11-25 15-38 4 12 10 10 12 0 2-10 2-16 4-24z" fill="url(#fgOuter)"/></g>
+          <g class="f-inner"><path d="M50 44c3 13 18 21 19 40 1 17-9 28-19 28S30 101 31 84c1-12 7-16 10-27 3 8 6 6 7-2 1-5 1-8 2-11z" fill="url(#fgInner)"/></g>
+          <g class="f-core"><ellipse cx="50" cy="98" rx="10" ry="13" fill="#fff6c9" opacity=".9"/></g>
+          <circle class="spark sp1" cx="24" cy="40" r="2.2" fill="#ffb347"/>
+          <circle class="spark sp2" cx="78" cy="34" r="2" fill="#ff7a1a"/>
+          <circle class="spark sp3" cx="66" cy="18" r="1.6" fill="#ffd36b"/>
         </svg>
         <b id="flame-num">0</b>
       </a>
@@ -75,7 +95,7 @@
         <div class="ac-stats">
           <div><b id="s-rank">—</b><span><i class="fa-solid fa-trophy"></i> الترتيب</span></div>
           <div><b id="s-level">0</b><span><i class="fa-solid fa-ranking-star"></i> نقاط الصدارة</span></div>
-          <div><b id="s-coin">0</b><span><i class="fa-solid fa-coins"></i> الكوينز</span></div>
+          <div><b id="s-coin">0</b><span><img class="ac-coin" src="/coin.png" alt="" onerror="this.outerHTML='🪙'"> الكوينز</span></div>
           <div><b id="s-like">0</b><span><i class="fa-solid fa-thumbs-up"></i> الإعجابات</span></div>
           <div><b id="s-dislike">0</b><span><i class="fa-solid fa-thumbs-down"></i> عدم الإعجاب</span></div>
         </div>
@@ -122,7 +142,7 @@
       <h2 class="ac-title">الحقيبة</h2>
       <div class="ac-stats ac-stats-2">
         <div><b id="bag-level">0</b><span><i class="fa-solid fa-ranking-star"></i> نقاط الصدارة</span></div>
-        <div><b id="bag-coin">0</b><span><i class="fa-solid fa-coins"></i> الكوينز</span></div>
+        <div><b id="bag-coin">0</b><span><img class="ac-coin" src="/coin.png" alt="" onerror="this.outerHTML='🪙'"> الكوينز</span></div>
       </div>
       <div class="ac-items" id="bag-items"></div>
       <a href="/store" class="ac-btn ac-btn-primary"><i class="fa-solid fa-store"></i> الانتقال إلى المتجر</a>
