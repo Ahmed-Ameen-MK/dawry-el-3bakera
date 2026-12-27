@@ -14,17 +14,28 @@ body.ac-body { font-family: 'Cairo', sans-serif; background: var(--bg2); color: 
 .ac-state p { margin-bottom: 18px; }
 
 .ac-layout { display: grid; grid-template-columns: 1fr 2fr; gap: 14px; padding: 14px; max-width: 1200px; margin: 0 auto; }
-.ac-side, .ac-main { background: var(--bg); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; min-width: 0; min-height: 0; }
+.ac-side, .ac-main { background: var(--bg); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; min-width: 0; }
 
 /* ── القسم الجانبي ── */
-.ac-side { display: flex; flex-direction: column; overflow-y: auto; }
+.ac-side { display: flex; flex-direction: column; }
 .ac-cover { position: relative; flex-shrink: 0; height: clamp(90px, 20vh, 160px);
   background: repeating-linear-gradient(135deg, transparent 0 22px, rgba(255,255,255,.14) 22px 26px), linear-gradient(135deg, #6c4cff, #9b6bff); }
-.ac-flame { position: absolute; top: 10px; left: 12px; width: 46px; height: 58px; }
-.ac-flame svg { width: 100%; height: 100%; }
-.ac-flame .f-outer { fill: #ff7a1a; } .ac-flame .f-inner { fill: #ffd24d; }
-.ac-flame.cold .f-outer { fill: #9a98ad; } .ac-flame.cold .f-inner { fill: #c9c7d6; }
-.ac-flame b { position: absolute; inset: auto 0 6px; text-align: center; font-size: 16px; color: #1b1446; }
+/* شعلة الحماس (نفس شعلة صفحة التقويم) */
+.ac-flame { position: absolute; top: 8px; left: 10px; width: 66px; height: 80px; }
+.ac-flame .flame-svg { width: 100%; height: 100%; overflow: visible; }
+.ac-flame b { position: absolute; left: 0; right: 0; top: 58%; transform: translateY(-50%); text-align: center; font-size: 24px; font-weight: 800; color: #fff; text-shadow: 0 2px 0 rgba(200,60,10,.55), 0 0 14px rgba(255,120,30,.8); }
+.f-outer, .f-inner, .f-core { transform-box: fill-box; transform-origin: 50% 100%; }
+.f-outer { animation: fl1 1.5s ease-in-out infinite; }
+.f-inner { animation: fl2 1.1s ease-in-out infinite; }
+.f-core { animation: fl3 .9s ease-in-out infinite; }
+.f-glow { animation: glow 2.2s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 50%; }
+.spark { opacity: 0; animation: spark 2.4s ease-in infinite; }
+.sp2 { animation-delay: .8s; } .sp3 { animation-delay: 1.5s; }
+@keyframes fl1 { 0%,100% { transform: scale(1,1) rotate(-1.5deg); } 30% { transform: scale(.96,1.05) rotate(1.5deg); } 60% { transform: scale(1.03,.97) rotate(-.5deg); } }
+@keyframes fl2 { 0%,100% { transform: scale(1,1) rotate(2deg); } 40% { transform: scale(.93,1.08) rotate(-2deg); } 70% { transform: scale(1.04,.96) rotate(1deg); } }
+@keyframes fl3 { 0%,100% { transform: scale(1,1); opacity: .9; } 50% { transform: scale(.85,1.12); opacity: .65; } }
+@keyframes glow { 0%,100% { opacity: .8; transform: scale(1); } 50% { opacity: 1; transform: scale(1.07); } }
+@keyframes spark { 0% { opacity: 0; transform: translateY(14px); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(-26px); } }
 
 .ac-side-user { text-align: center; padding: 0 12px; flex-shrink: 0; }
 .ac-side-user strong { display: block; margin-top: 8px; font-size: 16px; overflow-wrap: anywhere; }
@@ -41,8 +52,9 @@ body.ac-body { font-family: 'Cairo', sans-serif; background: var(--bg2); color: 
 .ac-nav em { margin-right: auto; font-style: normal; font-size: 12px; min-width: 20px; padding: 0 6px; border-radius: 20px; background: var(--red); color: #fff; text-align: center; }
 
 /* ── المحتوى ── */
-.ac-panel { padding: 18px; height: 100%; overflow-y: auto; }
+.ac-panel { padding: 18px; height: 100%; }
 .ac-title { font-size: 18px; margin-bottom: 14px; }
+.ac-coin { width: 14px; height: 14px; object-fit: contain; vertical-align: -2px; }
 
 .ac-profile { display: grid; gap: 12px; grid-template-columns: 3fr 2fr; grid-template-areas: "head head" "stats stats" "matches awards" "link link"; grid-template-rows: auto auto 1fr auto; min-height: 100%; }
 .ac-head { grid-area: head; display: flex; align-items: center; gap: 14px; }
@@ -108,11 +120,10 @@ body.ac-body { font-family: 'Cairo', sans-serif; background: var(--bg2); color: 
 .ac-setting p { font-size: 12px; color: var(--ink3); }
 .ac-setting.danger strong { color: var(--red); }
 
-/* ── التابلت والشاشات العريضة: الصفحة كلها داخل الشاشة بدون سكرول ── */
+/* ── التابلت والشاشات العريضة: تملأ الشاشة، والسكرول متاح ── */
 @media (min-width: 700px) {
-  body.ac-body { height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
-  .ac-top { flex-shrink: 0; }
-  .ac-layout { flex: 1; min-height: 0; width: 100%; grid-template-rows: minmax(0, 1fr); }
+  .ac-layout { min-height: calc(100vh - 56px); min-height: calc(100dvh - 56px); }
+  .ac-thread { height: clamp(240px, 100vh - 260px, 520px); flex: none; }
 }
 /* تابلت / نافذة ضيقة */
 @media (min-width: 700px) and (max-width: 1023px) {
