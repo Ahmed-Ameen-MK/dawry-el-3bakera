@@ -1,9 +1,20 @@
 <!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>مغامرة السبت</title>
-<style>html,body{margin:0;height:100%;background:#2a8fd0;overflow:hidden;font-family:system-ui,sans-serif;touch-action:none;user-select:none}
-canvas{position:fixed;inset:0;margin:auto;max-width:100%;max-height:100%}
-#msg{position:fixed;inset:0;display:grid;place-content:center;text-align:center;color:#fff;background:#0007;font-size:24px;padding:16px}[hidden]{display:none!important}
-button{font:inherit;border:0;border-radius:14px;background:#ffc53d;color:#5a3200;padding:10px 22px}
-</style></head><body>
-<canvas id="c" width="1344" height="756"></canvas>
-<div id="msg"><p id="txt">جاري التحميل…</p><button id="go" hidden>ابدأ</button></div>
+<script src="/js/guard.js"></script>
+<link rel="stylesheet" href="../common.css">
+<style>.stage{background:#2a8fd0}</style></head><body>
+<div class="layout">
+  <aside class="side">
+    <button class="claim" id="claim" type="button" disabled>＋ أضف لرصيدي<strong id="claim-num">0</strong></button>
+    <div id="claim-note"></div>
+    <div class="wallet"><span>رصيدك</span><b><span id="balance">0</span> coin</b></div>
+    <h2>🏆 ترتيب اللاعبين</h2>
+    <ul id="board"></ul>
+  </aside>
+  <main class="stage">
+    <canvas id="c" width="1344" height="756"></canvas>
+    <div class="overlay" id="msg" hidden><p id="txt"></p><div><button id="go" hidden>ابدأ</button></div></div>
+    <div class="overlay" id="gate"><p id="gate-text">جاري التحميل…</p><div id="gate-btns"></div></div>
+  </main>
+</div>
+<script src="../common.js"></script>
 <script src="js/game.js"></script></body></html>
