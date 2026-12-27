@@ -1,271 +1,322 @@
-// myaccount.js — مستخرج من myaccount.html
-
+// myaccount.js — صفحة حسابي
 const SB_URL = 'https://spbbtsrabohqaspqzsph.supabase.co';
 const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNwYmJ0c3JhYm9ocWFzcHF6c3BoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgwNTk4ODEsImV4cCI6MjA5MzYzNTg4MX0.SfgtGV2RpvmpthbR9D036bXWJZdBkDQFrUJbqsOjHsI';
-const Q_HEADERS = {
-  'Content-Type': 'application/json',
-  'apikey': SB_KEY,
-  'Authorization': 'Bearer ' + SB_KEY,
-  'Prefer': 'return=representation'
+const SB_HEADERS = { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' };
+
+// أسماء الدول (نفس القائمة في core.js) لاستخراج كود العلم
+const COUNTRY_AR = {
+  AF:'أفغانستان',AL:'ألبانيا',DZ:'الجزائر',AD:'أندورا',AO:'أنغولا',AG:'أنتيغوا وبربودا',AR:'الأرجنتين',AM:'أرمينيا',AU:'أستراليا',AT:'النمسا',AZ:'أذربيجان',BS:'جزر البهاما',BH:'البحرين',BD:'بنغلاديش',BB:'بربادوس',BY:'بيلاروسيا',BE:'بلجيكا',BZ:'بليز',BJ:'بنين',BT:'بوتان',BO:'بوليفيا',BA:'البوسنة والهرسك',BW:'بوتسوانا',BR:'البرازيل',BN:'بروناي',BG:'بلغاريا',BF:'بوركينا فاسو',BI:'بوروندي',CV:'الرأس الأخضر',KH:'كمبوديا',CM:'الكاميرون',CA:'كندا',CF:'أفريقيا الوسطى',TD:'تشاد',CL:'تشيلي',CN:'الصين',CO:'كولومبيا',KM:'جزر القمر',CG:'الكونغو',CD:'الكونغو الديموقراطية',CR:'كوستاريكا',CI:"كوت ديفوار",HR:'كرواتيا',CU:'كوبا',CY:'قبرص',CZ:'التشيك',DK:'الدنمارك',DJ:'جيبوتي',DM:'دومينيكا',DO:'الدومينيكان',EC:'الإكوادور',EG:'مصر',SV:'السلفادور',GQ:'غينيا الاستوائية',ER:'إريتريا',EE:'إستونيا',SZ:'إسواتيني',ET:'إثيوبيا',FJ:'فيجي',FI:'فنلندا',FR:'فرنسا',GA:'الغابون',GM:'غامبيا',GE:'جورجيا',DE:'ألمانيا',GH:'غانا',GR:'اليونان',GD:'غرينادا',GT:'غواتيمالا',GN:'غينيا',GW:'غينيا بيساو',GY:'غيانا',HT:'هايتي',HN:'هندوراس',HU:'المجر',IS:'آيسلندا',IN:'الهند',ID:'إندونيسيا',IR:'إيران',IQ:'العراق',IE:'أيرلندا',IL:'إسرائيل',IT:'إيطاليا',JM:'جامايكا',JP:'اليابان',JO:'الأردن',KZ:'كازاخستان',KE:'كينيا',KI:'كيريباتي',KP:'كوريا الشمالية',KR:'كوريا الجنوبية',KW:'الكويت',KG:'قيرغيزستان',LA:'لاوس',LV:'لاتفيا',LB:'لبنان',LS:'ليسوتو',LR:'ليبيريا',LY:'ليبيا',LI:'ليختنشتاين',LT:'ليتوانيا',LU:'لوكسمبورغ',MG:'مدغشقر',MW:'ملاوي',MY:'ماليزيا',MV:'المالديف',ML:'مالي',MT:'مالطا',MH:'جزر مارشال',MR:'موريتانيا',MU:'موريشيوس',MX:'المكسيك',FM:'ميكرونيسيا',MD:'مولدوفا',MC:'موناكو',MN:'منغوليا',ME:'الجبل الأسود',MA:'المغرب',MZ:'موزمبيق',MM:'ميانمار',NA:'ناميبيا',NR:'ناورو',NP:'نيبال',NL:'هولندا',NZ:'نيوزيلندا',NI:'نيكاراغوا',NE:'النيجر',NG:'نيجيريا',MK:'مقدونيا الشمالية',NO:'النرويج',OM:'عُمان',PK:'باكستان',PW:'بالاو',PA:'بنما',PG:'بابوا غينيا الجديدة',PY:'باراغواي',PE:'بيرو',PH:'الفلبين',PL:'بولندا',PT:'البرتغال',QA:'قطر',RO:'رومانيا',RU:'روسيا',RW:'رواندا',KN:'سانت كيتس ونيفيس',LC:'سانت لوسيا',VC:'سانت فنسنت',WS:'ساموا',SM:'سان مارينو',ST:'ساو تومي وبرينسيب',SA:'السعودية',SN:'السنغال',RS:'صربيا',SC:'سيشيل',SL:'سيراليون',SG:'سنغافورة',SK:'سلوفاكيا',SI:'سلوفينيا',SB:'جزر سليمان',SO:'الصومال',ZA:'جنوب أفريقيا',SS:'جنوب السودان',ES:'إسبانيا',LK:'سريلانكا',SD:'السودان',SR:'سورينام',SE:'السويد',CH:'سويسرا',SY:'سوريا',TW:'تايوان',TJ:'طاجيكستان',TZ:'تنزانيا',TH:'تايلاند',TL:'تيمور الشرقية',TG:'توغو',TO:'تونغا',TT:'ترينيداد وتوباغو',TN:'تونس',TR:'تركيا',TM:'تركمانستان',TV:'توفالو',UG:'أوغندا',UA:'أوكرانيا',AE:'الإمارات',GB:'المملكة المتحدة',US:'الولايات المتحدة',UY:'أوروغواي',UZ:'أوزبكستان',VU:'فانواتو',VE:'فنزويلا',VN:'فيتنام',YE:'اليمن',ZM:'زامبيا',ZW:'زيمبابوي',PS:'فلسطين',XK:'كوسوفو',TF:'أراضي فرنسا الجنوبية',
 };
 
+const PRIZES = [
+  { key: 'p1', name: 'المخ الفضي', img: '/store/p1.png' },
+  { key: 'p2', name: 'المخ الذهبي', img: '/store/p2.png' },
+  { key: 'p3', name: 'كأس العباقرة', img: '/store/p3.png' },
+  { key: 'p4', name: 'إمبراطور العباقرة', img: '/store/p4.png' }
+];
+const TOOLS = [
+  { key: 'exclusion', name: 'بطاقة الاستبعاد', img: '/store/exclusion.png' },
+  { key: 'replace', name: 'بطاقة استبدال السؤال', img: '/store/replace.png' },
+  { key: 'flip', name: 'بطاقة قلب السؤال', img: '/store/flip.png' }
+];
+const TABS = ['profile', 'messages', 'bag', 'settings'];
+
 let currentUser = null;
+let messages = [];
 
-// ── sbFetch ──────────────────────────────
-async function sbFetch(path, opts = {}, retries = 2) {
-  for (let i = 0; i <= retries; i++) {
-    try {
-      const res = await fetch(SB_URL + path, {
-        ...opts,
-        headers: { ...Q_HEADERS, ...(opts.headers || {}) },
-      });
-      const text = await res.text();
-      try { return JSON.parse(text); } catch { return null; }
-    } catch (e) {
-      if (i === retries) return null;
-    }
-  }
+const $ = id => document.getElementById(id);
+const all = sel => document.querySelectorAll(sel);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const num = v => Number(v || 0).toLocaleString('en-US');
+
+// يرجع البيانات، أو null عند أي خطأ
+async function sbFetch(path, opts = {}) {
+  try {
+    const res = await fetch(SB_URL + path, { ...opts, headers: { ...SB_HEADERS, 'Prefer': 'return=representation', ...(opts.headers || {}) } });
+    if (!res.ok) { console.error('Supabase:', res.status, await res.text()); return null; }
+    const text = await res.text();
+    return text ? JSON.parse(text) : [];
+  } catch (e) { console.error(e); return null; }
 }
 
-// ── helpers ──────────────────────────────
-function showMsg(el, txt, type) {
-  if (!el) return;
-  el.innerHTML = `<div class="msg ${type}">${txt}</div>`;
+function note(id, text, type = '') {
+  $(id).innerHTML = text ? `<div class="ac-note ${type}">${esc(text)}</div>` : '';
 }
 
-function getMatchHistory() {
-  if (!currentUser) return [];
-  const key = 'genius_match_history_' + currentUser.id;
-  try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch { return []; }
+function saveUser() {
+  try { localStorage.setItem('genius_user', JSON.stringify(currentUser)); } catch (e) {}
 }
 
-function getWinRate() {
-  const h = getMatchHistory();
-  if (!h.length) return 0;
-  return Math.round((h.filter(m => m.result === 'win').length / h.length) * 100);
-}
-
-// ── loadProfile ──────────────────────────
-async function loadProfile() {
-  if (!currentUser) return;
-
-  const avatarUrl = currentUser.avatar_url || '';
-  const avatarHtml = avatarUrl
-    ? `<img src="${avatarUrl}" style="width:60px;height:60px;border-radius:50%;object-fit:cover;border:2px solid var(--line)">`
-    : `<div style="width:60px;height:60px;border-radius:50%;background:var(--ink);color:#fff;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700">${currentUser.name[0].toUpperCase()}</div>`;
-
-  const history  = getMatchHistory();
-  const winRate  = getWinRate();
-  const coins    = currentUser.coin || 0;
-
-  // سجل المباريات
-  const historyHtml = history.length === 0
-    ? `<div style="text-align:center;color:var(--ink3);padding:24px;font-size:14px"><i class="fa-solid fa-gamepad" style="font-size:24px;display:block;margin-bottom:8px;opacity:0.4"></i>لم تلعب أي مباراة بعد</div>`
-    : history.slice(0, 50).map(m => {
-        const d = new Date(m.date);
-        const dateStr = d.toLocaleDateString('ar-EG', { month:'short', day:'numeric' });
-        const icons  = { win:'🏆', lose:'😔', draw:'🤝' };
-        const colors = { win:'var(--green)', lose:'var(--red)', draw:'var(--gold)' };
-        const labels = { win:'فوز', lose:'خسارة', draw:'تعادل' };
-        return `
-          <div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line2)">
-            <span style="font-size:20px">${icons[m.result]||'❓'}</span>
-            <div style="flex:1">
-              <div style="font-size:13px;font-weight:600;color:${colors[m.result]||'var(--ink)'}">${labels[m.result]||m.result}</div>
-              <div style="font-size:11px;color:var(--ink3)">${m.opp?'ضد: '+m.opp:''} • ${dateStr}</div>
-            </div>
-            <div style="text-align:left;font-size:12px;color:var(--ink3)">
-              ${m.coinDelta>0?`<span style="color:var(--gold)">+${m.coinDelta}🪙</span>`:''}
-              ${m.levelDelta!==0?`<span style="color:${m.levelDelta>0?'var(--green)':'var(--red)'};margin-right:4px">${m.levelDelta>0?'+':''}${m.levelDelta}⭐</span>`:''}
-            </div>
-          </div>`;
-      }).join('');
-
-  // جوائز المتجر
-  const storeRaw  = localStorage.getItem('genius_store_' + currentUser.id);
-  const storeData = storeRaw ? JSON.parse(storeRaw) : {};
-  const prizes = [];
-  if ((storeData.exclusion||0) > 0) prizes.push({ icon:'🚫', name:'بطاقة استبعاد', count:storeData.exclusion });
-  if ((storeData.replace  ||0) > 0) prizes.push({ icon:'🔄', name:'بطاقة استبدال', count:storeData.replace });
-  if ((storeData.flip     ||0) > 0) prizes.push({ icon:'🔀', name:'بطاقة قلب',     count:storeData.flip });
-  if ((storeData.friend   ||0) > 0) prizes.push({ icon:'📞', name:'اتصل بصديق',    count:storeData.friend });
-
-  const prizesHtml = prizes.length === 0
-    ? `<div style="text-align:center;color:var(--ink3);padding:16px;font-size:13px"><i class="fa-solid fa-store" style="font-size:20px;display:block;margin-bottom:6px;opacity:0.4"></i>لم تشترِ أي جوائز من المتجر بعد</div>`
-    : prizes.map(p => `
-        <div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line2)">
-          <span style="font-size:24px">${p.icon}</span>
-          <div style="flex:1;font-size:14px;font-weight:600;color:var(--ink)">${p.name}</div>
-          <div style="font-size:13px;font-weight:700;color:var(--blue)">×${p.count}</div>
-        </div>`).join('');
-
-  document.getElementById('profile-info').innerHTML = `
-    <div style="display:flex;align-items:center;gap:16px;margin-bottom:24px">
-      <div class="profile-avatar-wrap" onclick="document.getElementById('avatar-file-input').click()" title="تغيير الصورة الشخصية">
-        ${avatarHtml}
-        <div class="profile-avatar-overlay"><i class="fa-solid fa-camera"></i></div>
-      </div>
-      <input type="file" id="avatar-file-input" accept="image/*" style="display:none" onchange="uploadAvatar(event)">
-      <div>
-        <div style="font-size:20px;font-weight:700;color:var(--ink)">${currentUser.name}</div>
-        <div style="color:var(--ink3);font-size:14px">${currentUser.email}</div>
-        <div style="color:var(--ink3);font-size:12px;margin-top:4px"><i class="fa-solid fa-camera" style="margin-left:4px"></i>انقر على الصورة لتغييرها</div>
-      </div>
-    </div>
-    <div id="avatar-upload-msg"></div>
-
-    <!-- إحصائيات -->
-    <div class="stats-grid">
-      <div class="stat-card">
-        <div class="num">${currentUser.level||0}</div>
-        <div class="lbl"><i class="fa-solid fa-ranking-star" style="font-size:10px;color:var(--blue);margin-left:3px"></i> نقاط الصدارة</div>
-      </div>
-      <div class="stat-card">
-        <div class="num" id="profile-rank">#-</div>
-        <div class="lbl"><i class="fa-solid fa-trophy" style="font-size:10px;color:var(--gold);margin-left:3px"></i> ترتيبك</div>
-      </div>
-      <div class="stat-card">
-        <div class="num" style="display:flex;align-items:center;justify-content:center;gap:4px">
-          <img src="/coin.png" style="width:22px;height:22px;object-fit:contain" onerror="this.outerHTML='🪙'">
-          ${coins}
-        </div>
-        <div class="lbl">عملتي</div>
-      </div>
-      <div class="stat-card">
-        <div class="num">${currentUser.country||'🌍'}</div>
-        <div class="lbl">البلد</div>
-      </div>
-      <div class="stat-card">
-        <div class="num">${winRate}%</div>
-        <div class="lbl">نسبة الفوز</div>
-      </div>
-    </div>
-
-    <!-- رف الجوائز -->
-    <div style="margin-top:20px">
-      <div style="display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;color:var(--ink);margin-bottom:12px">
-        <i class="fa-solid fa-trophy" style="color:var(--gold)"></i> رف الجوائز
-      </div>
-      <div style="background:var(--bg2);border:1px solid var(--line);border-radius:var(--radius-sm);padding:8px 16px;">${prizesHtml}</div>
-    </div>
-
-    <!-- المباريات الأخيرة -->
-    <div style="margin-top:20px">
-      <div style="display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;color:var(--ink);margin-bottom:12px">
-        <i class="fa-solid fa-gamepad" style="color:var(--blue)"></i> المباريات الأخيرة
-      </div>
-      <div style="background:var(--bg2);border:1px solid var(--line);border-radius:var(--radius-sm);padding:8px 16px;max-height:310px;overflow-y:auto;">${historyHtml}</div>
-    </div>
-  `;
-
-  loadProfileRank();
-}
-
-async function loadProfileRank() {
-  const all = await sbFetch('/rest/v1/system?select=id,level&order=level.desc');
-  if (all) {
-    const idx = all.findIndex(u => u.id === currentUser.id);
-    const el = document.getElementById('profile-rank');
-    if (el) el.textContent = '#' + (idx + 1);
-  }
-}
-
-// ── uploadAvatar ──────────────────────────
-async function uploadAvatar(event) {
-  const file = event.target.files[0];
-  if (!file) return;
-  const msgEl = document.getElementById('avatar-upload-msg');
-  if (file.size > 2 * 1024 * 1024) return showMsg(msgEl, 'حجم الصورة يجب أن لا يتجاوز 2 ميغابايت', 'error');
-
-  showMsg(msgEl, 'جاري رفع الصورة...', 'info');
-  const fileExt  = file.name.split('.').pop();
-  const fileName = `avatar_${currentUser.id}.${fileExt}`;
-
-  const uploadRes = await fetch(`${SB_URL}/storage/v1/object/avatars/${fileName}`, {
-    method: 'POST',
-    headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY, 'Content-Type': file.type, 'x-upsert': 'true' },
-    body: file
+// ── الرأس والإحصائيات ──
+function renderUser() {
+  const u = currentUser;
+  const name = u.name || '—';
+  all('[data-name]').forEach(el => el.textContent = name);
+  all('[data-email]').forEach(el => el.textContent = u.email || '');
+  all('[data-avatar]').forEach(el => {
+    el.textContent = name[0].toUpperCase();
+    if (!u.avatar_url) return;
+    const img = new Image();
+    img.alt = '';
+    img.referrerPolicy = 'no-referrer';
+    img.onload = () => el.replaceChildren(img);
+    img.src = u.avatar_url;
   });
+  $('s-level').textContent = $('bag-level').textContent = num(u.level);
+  $('s-coin').textContent = $('bag-coin').textContent = num(u.coin);
+  $('s-like').textContent = num(u.like);
+  $('s-dislike').textContent = num(u.dislike);
+  renderCountry(u.country);
+  renderStreak(u.calendar);
 
-  if (!uploadRes.ok) {
-    const err = await uploadRes.json().catch(() => ({}));
-    return showMsg(msgEl, `فشل رفع الصورة: ${err.message || uploadRes.status}`, 'error');
-  }
-
-  const publicUrl = `${SB_URL}/storage/v1/object/public/avatars/${fileName}`;
-  await sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, { method:'PATCH', body:JSON.stringify({ avatar_url: publicUrl }) });
-  currentUser.avatar_url = publicUrl;
-  localStorage.setItem('genius_user', JSON.stringify(currentUser));
-  showMsg(msgEl, 'تم حفظ الصورة بنجاح! ✓', 'success');
-  loadProfile();
+  const slug = name.trim().replace(/\s+/g, '-');
+  const link = $('profile-link');
+  link.href = '/abqari/' + encodeURIComponent(slug);
+  link.textContent = location.host + '/abqari/' + slug;
 }
 
-// ── saveProfileEdit ───────────────────────
-async function saveProfileEdit() {
-  const newEmail = document.getElementById('edit-email').value.trim().toLowerCase();
-  const msgEl    = document.getElementById('edit-msg');
-  if (!newEmail) return showMsg(msgEl, 'أدخل البريد الجديد', 'error');
-
-  const emailRegex = /^[^\s@*]+@[^\s@*]+\.[^\s@*]+$/;
-  if (!emailRegex.test(newEmail)) return showMsg(msgEl, 'صيغة البريد الإلكتروني غير صحيحة (مثال: user@example.com)', 'error');
-  const pattern = newEmail.replace(/[\\%_]/g, '\\$&');
-  const check = await sbFetch(`/rest/v1/system?email=ilike.${encodeURIComponent(pattern)}&select=id`);
-  if (!Array.isArray(check)) return showMsg(msgEl, 'حدث خطأ أثناء الحفظ، حاول مرة أخرى', 'error');
-  if (check.length > 0 && check[0].id !== currentUser.id) return showMsg(msgEl, 'هذا البريد مستخدم من قبل حساب آخر', 'error');
-
-  showMsg(msgEl, 'جاري الحفظ...', 'info');
-  const res = await sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, { method:'PATCH', body:JSON.stringify({ email: newEmail }) });
-  if (Array.isArray(res) && res.length) {
-    currentUser.email = newEmail;
-    localStorage.setItem('genius_user', JSON.stringify(currentUser));
-    showMsg(msgEl, 'تم حفظ التعديلات بنجاح!', 'success');
-    document.getElementById('edit-email').value = '';
-    loadProfile();
-  } else {
-    showMsg(msgEl, 'حدث خطأ أثناء الحفظ، حاول مرة أخرى', 'error');
-  }
+// علم الدولة صورة من flagcdn.com — لو الدولة غير معروفة أو الصورة لم تُحمّل لا يظهر شيء
+function renderCountry(country) {
+  $('country').textContent = country && country !== 'غير معروف' ? country : '';
+  const code = Object.keys(COUNTRY_AR).find(k => COUNTRY_AR[k] === country);
+  const flag = $('flag');
+  flag.hidden = true;
+  if (!code) return;
+  flag.onload = () => { flag.hidden = false; };
+  flag.onerror = () => { flag.hidden = true; };
+  flag.alt = 'علم ' + country;
+  flag.src = `https://flagcdn.com/w80/${code.toLowerCase()}.png`;
 }
 
-// ── doLogout ──────────────────────────────
-function doLogout() {
-  currentUser = null;
-  localStorage.removeItem('genius_user');
-  localStorage.removeItem('genius_sb_token');
-  window.location.href = '/';
+// عدد أيام الحضور المتتالية (نفس حساب صفحة التقويم بتوقيت القاهرة)
+function calcStreak(raw) {
+  let cal = raw;
+  if (typeof cal === 'string') { try { cal = JSON.parse(cal); } catch (e) { cal = null; } }
+  if (!cal || typeof cal !== 'object') return 0;
+  const months = ['january','february','march','april','may','june','july','august','september','october','november','december'];
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'Africa/Cairo', year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(new Date());
+  const get = type => parseInt(parts.find(p => p.type === type).value, 10);
+  const today = Date.UTC(get('year'), get('month') - 1, get('day'));
+  const hasDay = back => {
+    const d = new Date(today - back * 86400000);
+    const days = cal[months[d.getUTCMonth()] + '-' + d.getUTCFullYear()];
+    return Array.isArray(days) && days.map(Number).includes(d.getUTCDate());
+  };
+  let n = 0;
+  for (let k = hasDay(0) ? 0 : 1; k < 4000 && hasDay(k); k++) n++;
+  return n;
 }
 
-// ── confirmDeleteAccount ──────────────────
-async function confirmDeleteAccount() {
-  const first = confirm('هل أنت متأكد من حذف حسابك نهائياً؟ لا يمكن التراجع عن هذا الإجراء.');
-  if (!first) return;
-  const second = confirm('تأكيد أخير: سيتم حذف جميع بياناتك بشكل دائم. هل تريد المتابعة؟');
-  if (!second) return;
-
-  const msgEl = document.getElementById('delete-account-msg');
-  showMsg(msgEl, 'جاري حذف الحساب...', 'info');
-
-  const res = await sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, { method:'DELETE' });
-  if (res !== null) {
-    currentUser = null;
-    localStorage.removeItem('genius_user');
-    localStorage.removeItem('genius_sb_token');
-    alert('تم حذف حسابك بنجاح.');
-    window.location.href = '/';
-  } else {
-    showMsg(msgEl, 'حدث خطأ أثناء الحذف، حاول مرة أخرى', 'error');
-  }
+function renderStreak(calendar) {
+  const n = calcStreak(calendar);
+  $('flame-num').textContent = n;
+  $('flame').classList.toggle('cold', n === 0);
 }
 
-// ── INIT ──────────────────────────────────
-(function init() {
-  const raw = localStorage.getItem('genius_user');
-  document.getElementById('loading-state').style.display = 'none';
-  if (!raw) {
-    document.getElementById('not-logged-in').style.display = '';
+function renderMatches() {
+  let history = [];
+  try { history = JSON.parse(localStorage.getItem('genius_match_history_' + currentUser.id) || '[]'); } catch (e) {}
+  const count = results => history.filter(m => results.includes(m.result)).length;
+  const c = { win: count(['win', 'win-forfeit']), lose: count(['lose']), draw: count(['draw']) };
+  const total = c.win + c.lose + c.draw;
+  const pct = n => total ? Math.round(n / total * 100) : 0;
+  $('rate').textContent = pct(c.win) + '%';
+  $('donut').style.setProperty('--p', pct(c.win));
+  Object.keys(c).forEach(k => {
+    $('n-' + k).textContent = c[k];
+    $('bar-' + k).style.width = pct(c[k]) + '%';
+  });
+}
+
+async function loadRank() {
+  try {
+    const res = await fetch(`${SB_URL}/rest/v1/system?level=gt.${parseInt(currentUser.level) || 0}&select=id`,
+      { method: 'HEAD', headers: { ...SB_HEADERS, 'Prefer': 'count=exact' } });
+    const total = parseInt((res.headers.get('content-range') || '').split('/')[1], 10);
+    if (res.ok && !isNaN(total)) $('s-rank').textContent = '#' + (total + 1);
+  } catch (e) {}
+}
+
+// ── الجوائز والحقيبة ──
+function itemImg(src) {
+  return `<img src="${esc(src)}" alt="" onerror="this.style.visibility='hidden'">`;
+}
+
+async function loadInventory() {
+  const [store, chars] = await Promise.all([
+    sbFetch(`/rest/v1/store?id=eq.${currentUser.id}&select=*`),
+    sbFetch('/rest/v1/characters?select=*&order=id.asc')
+  ]);
+  if (!store) {
+    $('awards').innerHTML = $('bag-items').innerHTML = '<div class="ac-empty">تعذّر تحميل المشتريات</div>';
     return;
   }
-  try { currentUser = JSON.parse(raw); } catch { document.getElementById('not-logged-in').style.display = ''; return; }
-  if (!currentUser || !currentUser.id) { document.getElementById('not-logged-in').style.display = ''; return; }
-  document.getElementById('account-content').style.display = '';
-  loadProfile();
+  const row = store[0] || {};
+  const owned = key => parseInt(row[key]) || 0;
+
+  const prizes = PRIZES.filter(p => owned(p.key) > 0);
+  $('awards').innerHTML = prizes.length
+    ? prizes.map(p => `<div class="ac-award">${itemImg(p.img)}${p.name}</div>`).join('')
+    : '<div class="ac-empty">لا توجد جوائز بعد — <a href="/store">المتجر</a></div>';
+
+  const friends = (chars || []).map(c => ({ key: c.key || ('c' + c.id), name: c.name, img: c.img }));
+  const items = [
+    ...prizes.map(p => ({ ...p, label: 'جائزة' })),
+    ...TOOLS.concat(friends).filter(i => owned(i.key) > 0).map(i => ({ ...i, label: '×' + owned(i.key) }))
+  ];
+  $('bag-items').innerHTML = items.length
+    ? items.map(i => `<div class="ac-item">${itemImg(imgUrl(i.img))}${esc(i.name)}<em>${i.label}</em></div>`).join('')
+    : '<div class="ac-empty">الحقيبة فارغة</div>';
+}
+
+function imgUrl(u) {
+  u = String(u || '').trim();
+  return !u || /^(https?:)?\/\//i.test(u) || u.startsWith('/') || u.startsWith('data:') ? u : '/' + u;
+}
+
+// ── الرسائل ──
+const fmtDate = d => { try { return new Date(d).toLocaleString('ar-EG', { dateStyle: 'medium', timeStyle: 'short' }); } catch (e) { return ''; } };
+
+async function loadMessages() {
+  const email = encodeURIComponent(currentUser.email || '');
+  const q = extra => `/rest/v1/contact?type=eq.message&select=id,from,to,content,created_at,read&order=created_at.desc&limit=50&${extra}`;
+  const [sent, received] = await Promise.all([
+    sbFetch(q(`from=eq.${email}&to=eq.admin`)),
+    sbFetch(q(`from=eq.admin&to=eq.${email}`))
+  ]);
+  if (!sent || !received) { $('thread').innerHTML = '<div class="ac-empty">تعذّر تحميل الرسائل</div>'; return; }
+  messages = sent.concat(received).sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+  renderMessages();
+}
+
+function renderMessages() {
+  const unread = messages.filter(m => m.from === 'admin' && !m.read).length;
+  $('unread').hidden = !unread;
+  $('unread').textContent = unread;
+  const thread = $('thread');
+  thread.innerHTML = messages.length
+    ? messages.map(m => `<div class="ac-msg ${m.from === 'admin' ? 'in' : 'out'}">${esc(m.content)}<small>${m.from === 'admin' ? 'الإدارة' : 'أنت'} • ${fmtDate(m.created_at)}</small></div>`).join('')
+    : '<div class="ac-empty">لا توجد رسائل بعد</div>';
+  thread.scrollTop = thread.scrollHeight;
+  if (unread && !$('tab-messages').hidden) markRead();
+}
+
+async function markRead() {
+  const res = await sbFetch(`/rest/v1/contact?type=eq.message&from=eq.admin&to=eq.${encodeURIComponent(currentUser.email)}&read=is.null`,
+    { method: 'PATCH', body: JSON.stringify({ read: 'seen' }) });
+  if (!res) return;
+  messages.forEach(m => { if (m.from === 'admin') m.read = 'seen'; });
+  $('unread').hidden = true;
+}
+
+async function sendMessage(event) {
+  event.preventDefault();
+  const text = $('msg-text').value.trim();
+  if (!text) return note('msg-status', 'اكتب رسالتك أولاً', 'error');
+  $('msg-send').disabled = true;
+  const res = await sbFetch('/rest/v1/contact', { method: 'POST', body: JSON.stringify({ from: currentUser.email, to: 'admin', type: 'message', content: text }) });
+  $('msg-send').disabled = false;
+  if (!res) return note('msg-status', 'تعذّر إرسال الرسالة، حاول مرة أخرى', 'error');
+  $('msg-text').value = '';
+  note('msg-status', 'تم الإرسال', 'success');
+  loadMessages();
+}
+
+// ── الإعدادات ──
+async function uploadAvatar(event) {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  if (file.size > 2 * 1024 * 1024) return note('settings-status', 'حجم الصورة يجب ألا يتجاوز 2 ميغابايت', 'error');
+  note('settings-status', 'جاري رفع الصورة...');
+  const fileName = `avatar_${currentUser.id}.${file.name.split('.').pop().toLowerCase()}`;
+  try {
+    const up = await fetch(`${SB_URL}/storage/v1/object/avatars/${fileName}`, {
+      method: 'POST',
+      headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY, 'Content-Type': file.type, 'x-upsert': 'true' },
+      body: file
+    });
+    if (!up.ok) throw new Error(up.status);
+    // ?v= حتى يظهر الجديد بدل النسخة المخزنة في المتصفح
+    const url = `${SB_URL}/storage/v1/object/public/avatars/${fileName}?v=${Date.now()}`;
+    if (!await sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, { method: 'PATCH', body: JSON.stringify({ avatar_url: url }) })) throw new Error('save');
+    currentUser.avatar_url = url;
+    saveUser();
+    renderUser();
+    note('settings-status', 'تم تغيير الصورة', 'success');
+  } catch (e) {
+    console.error(e);
+    note('settings-status', 'فشل رفع الصورة، حاول مرة أخرى', 'error');
+  }
+}
+
+function doLogout() {
+  localStorage.removeItem('genius_user');
+  localStorage.removeItem('genius_sb_token');
+  location.href = '/';
+}
+
+async function deleteAccount() {
+  if (!confirm('هل أنت متأكد من حذف حسابك نهائياً؟ لا يمكن التراجع عن هذا الإجراء.')) return;
+  if (!confirm('تأكيد أخير: سيتم حذف جميع بياناتك بشكل دائم. هل تريد المتابعة؟')) return;
+  note('settings-status', 'جاري حذف الحساب...');
+  const res = await sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, { method: 'DELETE' });
+  if (!res || !res.length) return note('settings-status', 'حدث خطأ أثناء الحذف، حاول مرة أخرى', 'error');
+  alert('تم حذف حسابك.');
+  doLogout();
+}
+
+// ── التنقل ──
+function openTab(tab) {
+  if (!TABS.includes(tab)) tab = 'profile';
+  TABS.forEach(t => { $('tab-' + t).hidden = t !== tab; });
+  all('.ac-nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  history.replaceState(null, '', '#' + tab);
+  if (tab === 'messages') {
+    $('thread').scrollTop = $('thread').scrollHeight;
+    if (messages.some(m => m.from === 'admin' && !m.read)) markRead();
+  }
+}
+
+function bindEvents() {
+  all('.ac-nav button').forEach(b => b.addEventListener('click', () => openTab(b.dataset.tab)));
+  $('compose').addEventListener('submit', sendMessage);
+  $('avatar-btn').addEventListener('click', () => $('avatar-file').click());
+  $('avatar-file').addEventListener('change', uploadAvatar);
+  $('logout-btn').addEventListener('click', doLogout);
+  $('delete-btn').addEventListener('click', deleteAccount);
+  $('email-help').addEventListener('click', () => {
+    openTab('messages');
+    if (!$('msg-text').value) $('msg-text').value = 'أريد تعديل بريدي الإلكتروني إلى: ';
+    $('msg-text').focus();
+  });
+  $('copy-link').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText($('profile-link').href); $('copy-link').textContent = 'تم النسخ'; }
+    catch (e) { $('copy-link').textContent = 'انسخ الرابط يدوياً'; }
+    setTimeout(() => { $('copy-link').textContent = 'نسخ'; }, 2000);
+  });
+}
+
+(async function init() {
+  try { currentUser = JSON.parse(localStorage.getItem('genius_user') || 'null'); } catch (e) {}
+  $('loading-state').hidden = true;
+  if (!currentUser || !currentUser.id) { $('not-logged-in').hidden = false; return; }
+
+  $('account-content').hidden = false;
+  bindEvents();
+  renderUser();
+  renderMatches();
+  openTab(location.hash.slice(1));
+
+  // تحديث البيانات من الخادم
+  const rows = await sbFetch(`/rest/v1/system?id=eq.${currentUser.id}&select=*`);
+  if (rows && rows[0]) {
+    currentUser = rows[0];
+    saveUser();
+    if (currentUser.status === 'blocked') { localStorage.setItem('genius_blocked', '1'); location.replace('/blocked'); return; }
+    renderUser();
+  }
+  loadRank();
+  loadInventory();
+  loadMessages();
 })();
