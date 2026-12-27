@@ -57,3 +57,15 @@
 .news-sep { width: 22px; height: 22px; margin: 0 18px; object-fit: contain; flex-shrink: 0; font-size: 16px; color: var(--gold); text-align: center; line-height: 22px; }
 @keyframes newsflow { from { transform: translateX(0) } to { transform: translateX(var(--shift, 50%)) } }
 @media (prefers-reduced-motion: reduce) { .news-track { animation: none; } }
+
+/* ══ الفوتر: الروابط يمين (تحت بعض) والنص شمال ══ */
+.footer.site-footer { border-top: 1px solid var(--line); padding: 32px 20px 96px; margin-top: 40px; font-family: 'Cairo', sans-serif; }
+.site-footer-inner { max-width: 900px; margin: 0 auto; display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
+.site-footer-links { display: flex; flex-direction: column; gap: 12px; text-align: right; }
+.site-footer-links a { color: var(--ink2); text-decoration: none; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.site-footer-links a i { width: 18px; margin-left: 6px; text-align: center; color: var(--ink3); }
+.site-footer-links a:hover, .site-footer-links a:hover i { color: var(--blue); }
+.site-footer-info { direction: ltr; text-align: left; color: var(--ink3); font-size: 12px; line-height: 1.9; }
+.site-footer-info p { margin: 4px 0 0; direction: rtl; text-align: left; }
+.site-footer-info p.dev { direction: ltr; }
+.site-footer-brand { display: flex; align-items: center; gap: 10px; color: var(--ink); font-size: 16px; font-weight: 700; margin-bottom: 4px; }
