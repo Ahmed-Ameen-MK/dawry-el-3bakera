@@ -110,7 +110,6 @@ function calcStreak(raw) {
 function renderStreak(calendar) {
   const n = calcStreak(calendar);
   $('flame-num').textContent = n;
-  $('flame').classList.toggle('cold', n === 0);
 }
 
 function renderMatches() {
@@ -159,7 +158,7 @@ async function loadInventory() {
     ? prizes.map(p => `<div class="ac-award">${itemImg(p.img)}${p.name}</div>`).join('')
     : '<div class="ac-empty">لا توجد جوائز بعد — <a href="/store">المتجر</a></div>';
 
-  const friends = (chars || []).map(c => ({ key: c.key || ('c' + c.id), name: c.name, img: c.img }));
+  const friends = (chars || []).map(c => ({ key: c.key || ('c' + c.id), name: c.name, img: c.image }));   // عمود الصورة اسمه image
   const items = [
     ...prizes.map(p => ({ ...p, label: 'جائزة' })),
     ...TOOLS.concat(friends).filter(i => owned(i.key) > 0).map(i => ({ ...i, label: '×' + owned(i.key) }))
@@ -169,9 +168,11 @@ async function loadInventory() {
     : '<div class="ac-empty">الحقيبة فارغة</div>';
 }
 
+// نفس normalizeImg في core.js: رابط بدون https يُكمَّل
 function imgUrl(u) {
   u = String(u || '').trim();
-  return !u || /^(https?:)?\/\//i.test(u) || u.startsWith('/') || u.startsWith('data:') ? u : '/' + u;
+  if (!u || /^(https?:)?\/\//i.test(u) || u.startsWith('/') || u.startsWith('data:')) return u;
+  return 'https://' + u;
 }
 
 // ── الرسائل ──
