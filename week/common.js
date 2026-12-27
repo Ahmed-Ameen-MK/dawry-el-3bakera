@@ -108,6 +108,7 @@
       col = key + '-highscore';
       return new Promise(async resolve => {
         try {
+          if (window.isPhone()) return gate(window.PHONE_MSG, [home]); // قبل أي خصم
           try { me = JSON.parse(localStorage.getItem('genius_user') || 'null'); } catch (e) { me = null; }
           if (!me || !me.id) return gate('سجّل الدخول أولاً لتلعب', [home]);
           const [u] = await api(mine() + `&select=coin,status,${col}`);
@@ -115,7 +116,7 @@
           const local = ['localhost', '127.0.0.1'].includes(location.hostname);
           if (u.status !== 'admin' && !local && await cairoDay() !== day) return gate(`اللعبة تفتح يوم ${dayName} فقط 🔒`, [home]);
           best = u[col] || 0; me.coin = u.coin || 0;
-          pendingKey = `week_pending_${key}_${me.id}`;
+          pendingKey = `week_pending2_${key}_${me.id}`;
           try { pending = +sessionStorage.getItem(pendingKey) || 0; } catch (e) {}
           $('balance').textContent = me.coin; $('claim').onclick = claim; paint();
           heartbeat(); setInterval(heartbeat, 5000);

@@ -29,10 +29,3 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,sans-serif;
 .overlay div{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
 .overlay button{font:inherit;border:0;border-radius:14px;background:#ffc53d;color:#5a3200;padding:10px 22px;cursor:pointer}
 [hidden]{display:none!important}
-@media(max-width:600px) and (orientation:portrait){
-  .layout{flex-direction:column}
-  .stage{order:-1;flex:none;width:100%;aspect-ratio:16/9;container-type:normal}
-  .stage canvas{width:100%}
-  .side{width:100%;flex:1;border:0}
-  .overlay{position:fixed;font-size:18px}
-}
