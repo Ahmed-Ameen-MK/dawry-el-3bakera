@@ -9,104 +9,150 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="/css/myaccount.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
 <script src="/js/guard.js"></script>
 <link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/myaccount.css">
 </head>
-<body>
+<body class="ac-body">
 
-<header>
-  <div class="header-inner">
-    <a href="/" class="brand">
-      <i class="fa-solid fa-crown"></i>
-      دوري العباقرة
-    </a>
-    <a href="/" class="back-btn">
-      <i class="fa-solid fa-arrow-right"></i>
-      <span>رجوع</span>
-    </a>
-  </div>
+<header class="ac-top">
+  <a href="/" class="ac-brand"><i class="fa-solid fa-crown"></i> دوري العباقرة</a>
+  <a href="/" class="ac-back"><i class="fa-solid fa-arrow-right"></i> رجوع</a>
 </header>
 
-<div class="container">
-  <div class="section">
+<div class="ac-state" id="loading-state"><i class="fa-solid fa-circle-notch fa-spin"></i> جاري التحميل...</div>
 
-    <!-- loading -->
-    <div class="loading-center" id="loading-state">
-      <i class="fa-solid fa-circle-notch fa-spin" style="font-size:28px;margin-bottom:12px;display:block;color:var(--blue)"></i>
-      جاري التحميل...
-    </div>
-
-    <!-- not logged in -->
-    <div id="not-logged-in" style="display:none">
-      <i class="fa-solid fa-user-slash"></i>
-      <h2>يجب تسجيل الدخول</h2>
-      <p>سجّل دخولك أولاً للوصول إلى حسابك</p>
-      <a href="/" class="btn btn-primary">
-        <i class="fa-solid fa-right-to-bracket"></i> تسجيل الدخول
-      </a>
-    </div>
-
-    <!-- account content -->
-    <div id="account-content" style="display:none">
-
-      <!-- معلومات الحساب -->
-      <div class="card">
-        <div class="card-header">
-          <div class="icon-wrap"><i class="fa-solid fa-user"></i></div>
-          <h2>حسابي</h2>
-        </div>
-        <div id="profile-info">
-          <!-- يُحقن بـ JS -->
-        </div>
-      </div>
-
-      <!-- تعديل الحساب -->
-      <div class="card">
-        <div class="card-header">
-          <div class="icon-wrap"><i class="fa-solid fa-pen"></i></div>
-          <h2 style="font-size:17px">تعديل الحساب</h2>
-        </div>
-        <div class="form-group">
-          <label>البريد الإلكتروني الجديد</label>
-          <input type="email" id="edit-email" placeholder="اتركه فارغاً إن لم تريد تغييره">
-        </div>
-        <button class="btn btn-primary" onclick="saveProfileEdit()">
-          <i class="fa-solid fa-floppy-disk"></i> حفظ التعديلات
-        </button>
-        <div id="edit-msg"></div>
-      </div>
-
-      <!-- تسجيل الخروج وحذف الحساب -->
-      <div class="card">
-        <div class="card-header">
-          <div class="icon-wrap" style="color:var(--red)"><i class="fa-solid fa-triangle-exclamation"></i></div>
-          <h2 style="font-size:17px">منطقة الخطر</h2>
-        </div>
-        <button class="btn btn-danger" onclick="doLogout()">
-          <i class="fa-solid fa-right-from-bracket"></i> تسجيل الخروج
-        </button>
-        <div style="margin-top:12px;border-top:1px solid rgba(192,57,43,0.15);padding-top:16px">
-          <button class="btn btn-danger" onclick="confirmDeleteAccount()">
-            <i class="fa-solid fa-trash"></i> حذف الحساب نهائياً
-          </button>
-          <div id="delete-account-msg"></div>
-        </div>
-      </div>
-
-    </div><!-- /account-content -->
-  </div>
+<div class="ac-state" id="not-logged-in" hidden>
+  <h2>يجب تسجيل الدخول</h2>
+  <p>سجّل دخولك أولاً للوصول إلى حسابك</p>
+  <a href="/" class="ac-btn ac-btn-primary">تسجيل الدخول</a>
 </div>
 
-<footer>
-  <div style="max-width:900px;margin:0 auto;">
-    <div style="border-top:1px solid var(--line2);padding-top:16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
-      <p style="font-size:12px;color:var(--ink3);">Copyright © 2026 دوري العباقرة. جميع الحقوق محفوظة.</p>
-      <p dir="ltr" style="font-size:12px;">&lt; Developed by = " <a style="text-decoration:none;color:pink;" href="https://nafezly.com/service/71680?ref=69f507b3714b4"><b style="color:red;">A.ameen</b></a> " /&gt;</p>
-      <p style="font-size:12px;color:var(--ink3);">صُنع في مصر</p>
+<main class="ac-layout" id="account-content" hidden>
+
+  <!-- القسم الجانبي (ثلث العرض) -->
+  <aside class="ac-side">
+    <div class="ac-cover">
+      <a class="ac-flame" id="flame" href="/calendar" title="شعلة الحماس">
+        <svg viewBox="0 0 100 124" aria-hidden="true">
+          <path class="f-outer" d="M50 4C54 22 79 37 81 66c2 28-14 50-31 50S17 94 19 66c1-17 11-25 15-38 4 12 10 10 12 0 2-10 2-16 4-24z"/>
+          <path class="f-inner" d="M50 44c3 13 18 21 19 40 1 17-9 28-19 28S30 101 31 84c1-12 7-16 10-27 3 8 6 6 7-2 1-5 1-8 2-11z"/>
+        </svg>
+        <b id="flame-num">0</b>
+      </a>
     </div>
-  </div>
-</footer>
+    <div class="ac-side-user">
+      <div class="ac-avatar ac-avatar-lg" data-avatar></div>
+      <strong data-name></strong>
+    </div>
+    <nav class="ac-nav" aria-label="أقسام الحساب">
+      <button type="button" data-tab="profile"><i class="fa-solid fa-user"></i> حسابي</button>
+      <button type="button" data-tab="messages"><i class="fa-solid fa-envelope"></i> الرسائل <em id="unread" hidden></em></button>
+      <button type="button" data-tab="bag"><i class="fa-solid fa-briefcase"></i> الحقيبة</button>
+      <button type="button" data-tab="settings"><i class="fa-solid fa-gear"></i> الإعدادات</button>
+    </nav>
+  </aside>
+
+  <!-- محتوى القسم -->
+  <section class="ac-main">
+
+    <!-- حسابي -->
+    <div class="ac-panel" id="tab-profile">
+      <div class="ac-profile">
+        <div class="ac-head">
+          <div class="ac-avatar" data-avatar></div>
+          <div class="ac-id">
+            <h1 data-name></h1>
+            <p data-email dir="ltr"></p>
+          </div>
+          <div class="ac-country">
+            <img id="flag" alt="" hidden>
+            <span id="country"></span>
+          </div>
+        </div>
+
+        <div class="ac-stats">
+          <div><b id="s-rank">—</b><span><i class="fa-solid fa-trophy"></i> الترتيب</span></div>
+          <div><b id="s-level">0</b><span><i class="fa-solid fa-ranking-star"></i> نقاط الصدارة</span></div>
+          <div><b id="s-coin">0</b><span><i class="fa-solid fa-coins"></i> الكوينز</span></div>
+          <div><b id="s-like">0</b><span><i class="fa-solid fa-thumbs-up"></i> الإعجابات</span></div>
+          <div><b id="s-dislike">0</b><span><i class="fa-solid fa-thumbs-down"></i> عدم الإعجاب</span></div>
+        </div>
+
+        <div class="ac-box ac-matches">
+          <h2>مباريات الأسئلة</h2>
+          <div class="ac-chart">
+            <div class="ac-donut" id="donut"><b id="rate">0%</b><span>نسبة الفوز</span></div>
+            <div class="ac-bars">
+              <div class="ac-bar win"><span>فوز</span><i><u id="bar-win"></u></i><b id="n-win">0</b></div>
+              <div class="ac-bar lose"><span>هزيمة</span><i><u id="bar-lose"></u></i><b id="n-lose">0</b></div>
+              <div class="ac-bar draw"><span>تعادل</span><i><u id="bar-draw"></u></i><b id="n-draw">0</b></div>
+              <small>آخر 50 مباراة على هذا الجهاز</small>
+            </div>
+          </div>
+        </div>
+
+        <div class="ac-box ac-awards">
+          <h2>الجوائز</h2>
+          <div id="awards"></div>
+        </div>
+
+        <div class="ac-link">
+          <i class="fa-solid fa-link"></i>
+          <a id="profile-link" href="#" dir="ltr"></a>
+          <button type="button" class="ac-btn" id="copy-link">نسخ</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- الرسائل -->
+    <div class="ac-panel ac-messages" id="tab-messages" hidden>
+      <h2 class="ac-title">الرسائل مع الإدارة</h2>
+      <div class="ac-thread" id="thread"></div>
+      <form class="ac-compose" id="compose">
+        <textarea id="msg-text" rows="2" maxlength="1000" placeholder="اكتب رسالتك..."></textarea>
+        <button class="ac-btn ac-btn-primary" id="msg-send"><i class="fa-solid fa-paper-plane"></i> إرسال رسالة</button>
+      </form>
+      <div id="msg-status"></div>
+    </div>
+
+    <!-- الحقيبة -->
+    <div class="ac-panel" id="tab-bag" hidden>
+      <h2 class="ac-title">الحقيبة</h2>
+      <div class="ac-stats ac-stats-2">
+        <div><b id="bag-level">0</b><span><i class="fa-solid fa-ranking-star"></i> نقاط الصدارة</span></div>
+        <div><b id="bag-coin">0</b><span><i class="fa-solid fa-coins"></i> الكوينز</span></div>
+      </div>
+      <div class="ac-items" id="bag-items"></div>
+      <a href="/store" class="ac-btn ac-btn-primary"><i class="fa-solid fa-store"></i> الانتقال إلى المتجر</a>
+    </div>
+
+    <!-- الإعدادات -->
+    <div class="ac-panel" id="tab-settings" hidden>
+      <h2 class="ac-title">الإعدادات</h2>
+      <div class="ac-setting">
+        <div><strong>الصورة الشخصية</strong><p>صورة لا تزيد عن 2 ميغابايت</p></div>
+        <button type="button" class="ac-btn" id="avatar-btn">تغيير الصورة</button>
+        <input type="file" id="avatar-file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+      </div>
+      <div class="ac-setting">
+        <div><strong>البريد الإلكتروني</strong><p>لتعديل البريد تواصل معنا</p></div>
+        <button type="button" class="ac-btn" id="email-help">تواصل معنا</button>
+      </div>
+      <div class="ac-setting">
+        <div><strong>تسجيل الخروج</strong><p>الخروج من الحساب على هذا الجهاز</p></div>
+        <button type="button" class="ac-btn" id="logout-btn">تسجيل الخروج</button>
+      </div>
+      <div class="ac-setting danger">
+        <div><strong>حذف الحساب</strong><p>حذف نهائي لا يمكن التراجع عنه</p></div>
+        <button type="button" class="ac-btn ac-btn-danger" id="delete-btn">حذف الحساب</button>
+      </div>
+      <div id="settings-status"></div>
+    </div>
+
+  </section>
+</main>
 
 <script src="/js/myaccount.js"></script>
 </body>
