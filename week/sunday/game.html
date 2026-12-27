@@ -1,0 +1,13 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>مغامرة الأحد</title>
+<style>html,body{margin:0;height:100%;background:#1b3683;overflow:hidden;font-family:system-ui,sans-serif;touch-action:none;user-select:none}
+canvas{position:fixed;inset:0;margin:auto;max-width:100%;max-height:100%;touch-action:none}
+#msg{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;color:#fff;background:#0008;font-size:22px;padding:16px}[hidden]{display:none!important}
+#btns{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+button{font:inherit;border:0;border-radius:14px;background:#ffc53d;color:#5a3200;padding:10px 22px}
+#rotate{display:none;position:fixed;bottom:12%;inset-inline:0;text-align:center;color:#fff;pointer-events:none}
+@media(orientation:portrait){#rotate{display:block}}
+</style></head><body>
+<canvas id="c" width="1344" height="756"></canvas>
+<div id="rotate">لف الموبايل بالعرض 🔄</div>
+<div id="msg"><p id="txt">جاري التحميل…</p><div id="btns"></div></div>
+<script src="js/game.js"></script></body></html>
