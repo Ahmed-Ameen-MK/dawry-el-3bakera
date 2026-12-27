@@ -1,21 +1,5 @@
 const $=i=>document.getElementById(i),g=$('c').getContext('2d');
 const img={};const load=Promise.all('bg.jpg water.png cloud1.png cloud2.png cloud3.png tail.png pillar.png pillar2.png island.png flag.png chest.png sign.png cliff.png coin.png body.png handF.png handB.png bootF.png bootB.png'.split(' ').map(f=>new Promise((ok,no)=>{const i=new Image();i.onload=ok;i.onerror=no;i.src='assets/'+f;img[f.split('.')[0]]=i})));
-// السبت بتوقيت القاهرة، والوقت من السيرفر حتى لا ينفع تغيير ساعة الجهاز
-async function isSaturday(){
-  if(['localhost','127.0.0.1',''].includes(location.hostname))return true; // للتجربة المحلية فقط
-  const r=await fetch(location.href,{method:'HEAD',cache:'no-store'});
-  const now=new Date(Date.parse(r.headers.get('date'))+1000*(+r.headers.get('age')||0));
-  return new Intl.DateTimeFormat('en-US',{weekday:'long',timeZone:'Africa/Cairo'}).format(now)==='Saturday';
-}
-// الأدمن يدخل أي يوم: نفس فحص لوحة الإدارة (genius_user ثم status من قاعدة البيانات)
-async function isAdmin(){
-  try{
-    const u=JSON.parse(localStorage.getItem('genius_user')||'null');if(!u||!u.id)return false;
-    const key='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNwYmJ0c3JhYm9ocWFzcHF6c3BoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgwNTk4ODEsImV4cCI6MjA5MzYzNTg4MX0.SfgtGV2RpvmpthbR9D036bXWJZdBkDQFrUJbqsOjHsI';
-    const r=await fetch('https://spbbtsrabohqaspqzsph.supabase.co/rest/v1/system?id=eq.'+encodeURIComponent(u.id)+'&select=status',{headers:{apikey:key,Authorization:'Bearer '+key},cache:'no-store'});
-    const d=await r.json();return d?.[0]?.status==='admin';
-  }catch{return false}
-}
 // طريق لا نهائي: كل دقيقة تزيد السرعة، والوصول بعد 5 دقائق
 const WIN=300,W={island:346,pillar:188,pillar2:177},rnd=(a,b)=>a+Math.random()*(b-a);
 let fox,P,coins,cam,score,time,goal,state='wait',t=0,buf=0;
@@ -37,7 +21,7 @@ function update(dt){
   fox.x+=speed()*dt;const old=fox.y;fox.vy+=2100*dt;fox.y+=fox.vy*dt;fox.ground=false;fox.coyote-=dt;
   for(const p of P)if(fox.x>p.x-12&&fox.x<p.x+W[p.ty]+12&&fox.vy>=0&&old<=p.y+2&&fox.y>=p.y){fox.y=p.y;fox.vy=0;fox.ground=true;fox.coyote=.12}
   if(fox.y>850){reset();return} // السقوط: العملات ترجع صفر واللعبة من الأول
-  coins=coins.filter(c=>c.x>fox.x-600&&(Math.hypot(c.x-fox.x,c.y-(fox.y-80))>75||!++score));
+  coins=coins.filter(c=>c.x>fox.x-600&&(Math.hypot(c.x-fox.x,c.y-(fox.y-80))>75||!(++score,Week.earn(1),Week.score(score))));
   extend();while(P.length>2&&P[0].x+400<fox.x-500)P.shift();
   cam=fox.x-420;
   if(goal&&fox.ground&&fox.x>goal.x+150)end('مبروك! صمدت 5 دقائق ووصلت للكنز، وجمعت '+score+' عملة','العب مرة ثانية');
@@ -89,10 +73,11 @@ function draw(){
   const n='x'+String(score).padStart(2,'0');g.strokeText(n,100,79);g.fillText(n,100,79);
 }
 let last=0;function loop(now){const dt=Math.min(.03,(now-last)/1000);last=now;t+=dt;if(state==='play')update(dt);draw();requestAnimationFrame(loop)}
-onpointerdown=e=>{if(e.target.id!=='go')jump()};
+document.querySelector('.stage').onpointerdown=e=>{if(!e.target.closest('button'))jump()};
 onkeydown=e=>{if(['Space','ArrowUp'].includes(e.code)&&state==='play'){e.preventDefault();if(!e.repeat)jump()}};
 $('go').onclick=()=>{reset();$('msg').hidden=true;state='play';$('go').blur()};
-(async()=>{try{
-  if(!await isAdmin()&&!await isSaturday())return end('اللعبة تفتح يوم السبت فقط 🔒');
-  await load;reset();requestAnimationFrame(loop);end('المس الشاشة ليقفز الثعلب. اصمد 5 دقائق حتى تصل للكنز','ابدأ');
-}catch{end('تعذّر تشغيل اللعبة. تأكد من الاتصال ثم أعد تحميل الصفحة')}})();
+(async()=>{
+  await Week.enter({key:'sat',day:'Saturday',dayName:'السبت'});
+  try{await load;reset();requestAnimationFrame(loop);end('المس الشاشة ليقفز الثعلب. اصمد 5 دقائق حتى تصل للكنز','ابدأ')}
+  catch{end('تعذّر تشغيل اللعبة. أعد تحميل الصفحة')}
+})();
