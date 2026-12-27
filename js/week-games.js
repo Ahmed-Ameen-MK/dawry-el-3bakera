@@ -19,7 +19,6 @@
       .formatToParts(new Date(Date.now() + offset)).forEach(x => p[x.type] = x.value);
     return { day: DAYS.findIndex(d => d.id === p.weekday), secs: p.hour * 3600 + p.minute * 60 + +p.second };
   }
-  const isAdmin = () => typeof currentUser !== 'undefined' && currentUser && currentUser.status === 'admin';
   const pad = n => String(n).padStart(2, '0');
 
   function tick() {
@@ -27,10 +26,13 @@
     let left = today ? 86400 - now.secs : ((shown - now.day + 7) % 7) * 86400 - now.secs;
     const d = Math.floor(left / 86400), h = Math.floor(left % 86400 / 3600), m = Math.floor(left % 3600 / 60), s = left % 60;
     $('wg-timer-label').textContent = today ? 'تنتهي خلال' : 'تفتح بعد';
-    $('wg-timer').textContent = (d ? d + ' يوم ' : '') + `${pad(h)}:${pad(m)}:${pad(s)}`;
+    // كل وحدة في مربع، ومربع الأيام يظهر فقط لو باقي يوم أو أكتر
+    const units = [[h, 'ساعة'], [m, 'دقيقة'], [s, 'ثانية']];
+    if (d) units.unshift([d, 'يوم']);
+    $('wg-timer').innerHTML = units.map(([v, name]) => `<span class="wg-box"><b>${pad(v)}</b><small>${name}</small></span>`).join('<i>:</i>');
     const game = DAYS[shown], play = $('wg-play');
-    play.disabled = !game.url || (!today && !isAdmin());
-    play.textContent = !game.url ? 'قريباً' : today ? `ادخل اللعبة • ${FEE} coin` : isAdmin() ? `دخول الأدمن • ${FEE} coin` : '🔒 مقفولة';
+    play.disabled = !game.url || !today; // الأدمن يدخل أي يوم من رابط اللعبة مباشرة
+    play.textContent = !game.url ? 'قريباً' : today ? `ادخل اللعبة • ${FEE} coin` : '🔒 مقفولة';
   }
 
   function runSim() {
@@ -48,8 +50,8 @@
     tick(); runSim();
   }
 
-  $('wg-prev').onclick = () => show(shown - 1);
-  $('wg-next').onclick = () => show(shown + 1);
+  $('wg-left').onclick = () => show(shown + 1);   // الأيسر: اليوم التالي
+  $('wg-right').onclick = () => show(shown - 1);  // الأيمن: اليوم السابق
   $('wg-play').onclick = async () => {
     const msg = $('wg-msg'), btn = $('wg-play');
     if (window.isPhone()) { msg.textContent = window.PHONE_MSG; return; }
