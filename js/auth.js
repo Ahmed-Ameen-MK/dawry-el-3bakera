@@ -1,5 +1,5 @@
 function showPage() { /* صفحة واحدة في الرئيسية الآن */ }
-// ══ auth.js — التسجيل (Google / GitHub / Discord / Facebook / رمز التحقق بالبريد) ══
+// ══ auth.js — التسجيل (Google / GitHub / Discord / رمز التحقق بالبريد) ══
 // ==================== NAME TO URL HELPER ====================
 function nameToPath(name) {
   // يحوّل الاسم إلى مسار URL: الفراغات → شرطة، مع الحفاظ على العربية والإنجليزية
