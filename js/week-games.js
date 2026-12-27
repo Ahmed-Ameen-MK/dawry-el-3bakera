@@ -52,6 +52,7 @@
   $('wg-next').onclick = () => show(shown + 1);
   $('wg-play').onclick = async () => {
     const msg = $('wg-msg'), btn = $('wg-play');
+    if (window.isPhone()) { msg.textContent = window.PHONE_MSG; return; }
     if (typeof currentUser === 'undefined' || !currentUser) { msg.textContent = 'سجّل الدخول أولاً لتلعب'; return; }
     btn.disabled = true;
     const r = await sbFetch(`/rest/v1/system?id=eq.${currentUser.id}&select=coin`, { method: 'GET' });
