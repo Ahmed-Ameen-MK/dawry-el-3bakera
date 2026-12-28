@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>تسجيل الدخول</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#070b1c;color:#fff;font-family:sans-serif}</style>
+</head>
+<body>
+<p>جاري فتح صفحة تسجيل الدخول…</p>
+<script>
+// تفتحها تطبيق الأندرويد في المتصفح: تضع علامة ثم تنتقل إلى Supabase
+// (لو رجع Supabase للصفحة الرئيسية بدل التطبيق، js/app-return.js يعيد التوجيه)
+var provider = new URLSearchParams(location.search).get('provider');
+if (['google', 'github', 'discord'].indexOf(provider) >= 0) {
+  try { localStorage.setItem('dawry_oauth_return', JSON.stringify({ to: 'app', t: Date.now() })); } catch (e) {}
+  location.replace('https://spbbtsrabohqaspqzsph.supabase.co/auth/v1/authorize?provider=' + provider +
+    '&redirect_to=' + encodeURIComponent('dawry3bakera://auth'));
+} else location.replace('../');
+</script>
+</body>
+</html>

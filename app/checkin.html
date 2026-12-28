@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>التسجيل اليومي</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<link rel="stylesheet" href="common.css">
+<link rel="stylesheet" href="checkin.css">
+</head>
+<body>
+<div class="app">
+  <nav class="side">
+    <div class="streak" id="flame-box">
+      <small id="hdr-sub">—</small>
+      <b><i class="fa-solid fa-fire"></i> <span id="streak-big">0</span></b>
+      <small id="streak-unit"></small>
+      <div class="bar"><i id="hero-bar-fill"></i></div>
+      <small id="nr-title"></small>
+      <span id="flame-num" hidden></span><span id="hero-desc" hidden></span>
+    </div>
+    <button class="navbtn on" data-view="week-view">أيام الشهر</button>
+    <button class="navbtn" data-view="miles-view">مكافآت الشهر</button>
+    <button class="navbtn" data-view="log-view">سجل مكافآتي</button>
+    <button class="navbtn" data-view="heroes-view">أبطال الشعلة</button>
+  </nav>
+  <div class="main">
+    <div class="view" id="week-view"><div id="week-track"></div><button id="week-arrow" aria-hidden="true"></button></div>
+    <div class="view" id="miles-view" hidden><div id="miles"></div></div>
+    <div class="view" id="log-view" hidden><div id="log-list"></div></div>
+    <div class="view" id="heroes-view" hidden><div id="heroes-list"></div></div>
+  </div>
+</div>
+<div id="rw-overlay">
+  <div class="rw-box">
+    <h3 id="rw-title"></h3>
+    <div id="rw-items"></div>
+    <button class="btn-claim" onclick="closeReward()">رائع!</button>
+  </div>
+</div>
+<div id="dc-toast"></div>
+
+<script src="../js/core.js"></script>
+<script src="../js/calendar.js"></script>
+<script>
+  // المنطق والمكافآت من ../js/calendar.js — هنا التنقل فقط
+  renderHeader = function () {};
+  document.querySelectorAll('[data-view]').forEach(function (b) {
+    b.onclick = function () {
+      document.querySelectorAll('[data-view]').forEach(function (x) { x.classList.toggle('on', x === b); });
+      document.querySelectorAll('.view').forEach(function (v) { v.hidden = v.id !== b.dataset.view; });
+    };
+  });
+</script>
+</body>
+</html>

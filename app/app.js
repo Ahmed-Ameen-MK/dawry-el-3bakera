@@ -52,15 +52,14 @@ async function consumeAuthHash() {
 }
 window.addEventListener('hashchange', () => { if (booted) consumeAuthHash(); });
 
-// تحل محل دالة auth.js: داخل التطبيق يُفتح الدخول في متصفح خارجي (Google يرفض WebView)
+// تحل محل دالة auth.js: الدخول يُفتح في متصفح خارجي (Google يرفض WebView)
 function doOAuthLogin(provider) {
-  const native = window.AndroidApp && window.AndroidApp.openExternal;
-  const redirectTo = native ? AUTH_DEEP_LINK : location.href.split('?')[0].split('#')[0];
+  const app = window.AndroidApp;
+  if (app && app.openBrowser) return app.openBrowser(new URL('auth.html?provider=' + provider, location.href).href);
+  const redirectTo = app ? AUTH_DEEP_LINK : location.href.split('?')[0].split('#')[0];
   const url = `${SB_URL}/auth/v1/authorize?provider=${provider}&redirect_to=${encodeURIComponent(redirectTo)}`;
-  if (native) return window.AndroidApp.openExternal(url);
-  if (provider === 'google' && /; wv\)/.test(navigator.userAgent)) {
-    return authMsg('دخول Google يحتاج تحديث التطبيق، استخدم البريد الإلكتروني حالياً.', 'error');
-  }
+  if (app) return app.openExternal(url);      // الإصدار 1 من التطبيق
+  try { localStorage.setItem('dawry_oauth_return', JSON.stringify({ to: 'web', t: Date.now() })); } catch (e) {}
   location.href = url;
 }
 
@@ -111,18 +110,22 @@ function paintHud() {
   const u = currentUser;
   if (!u) return;
   $('h-name').textContent = u.name || 'لاعب';
+  $('rk-points').textContent = (u.level || 0) + ' نقطة صدارة';
   $('h-points').textContent = u.level || 0;
   $('h-coins').textContent = u.coin || 0;
-  const av = $('h-avatar');
-  if (av.dataset.key === (u.avatar_url || u.name)) return;
-  av.dataset.key = u.avatar_url || u.name;
-  av.textContent = (u.name || '؟')[0].toUpperCase();
-  if (u.avatar_url) {
-    const img = new Image();
-    img.referrerPolicy = 'no-referrer'; img.alt = '';
-    img.onload = () => av.replaceChildren(img);
-    img.src = u.avatar_url;
-  }
+  paintAvatar($('h-avatar'), u);
+}
+
+function paintAvatar(el, u) {
+  const key = u.avatar_url || u.name || '';
+  if (el.dataset.key === key) return;
+  el.dataset.key = key;
+  el.textContent = (u.name || '؟')[0].toUpperCase();
+  if (!u.avatar_url) return;
+  const img = new Image();
+  img.referrerPolicy = 'no-referrer'; img.alt = '';
+  img.onload = () => { if (el.dataset.key === key) el.replaceChildren(img); };
+  img.src = u.avatar_url;
 }
 
 async function refreshUser() {
@@ -140,7 +143,7 @@ async function refreshUser() {
   ]);
   if (Array.isArray(all)) {
     const i = all.findIndex(u => u.id === id);
-    if (i >= 0) $('h-rank').textContent = '#' + (i + 1);
+    if (i >= 0) $('h-rank').textContent = $('rk-pos').textContent = '#' + (i + 1);
   }
   if (Array.isArray(online)) $('online-count').textContent = online.length;
 }
@@ -154,6 +157,8 @@ function openTab(name) {
     frame.onload = () => dressFrame(frame, () => openTab('home'));
     frame.src = frame.dataset.src;
   }
+  closeSheets();
+  if (name === 'rank') loadRanks();
   refreshUser();
 }
 document.querySelectorAll('.bottombar button').forEach(b => b.onclick = () => openTab(b.dataset.tab));
@@ -171,8 +176,8 @@ function dressFrame(frame, goHome) {
   if (path.startsWith('blocked')) { location.href = '../blocked.html'; return; }
   const style = doc.createElement('style');
   style.textContent = '.topbar,.dc-header,.footer,.site-footer,.contact-fab,a.brand,a.ac-brand{display:none!important}';
-  // المتجر والتسجيل داخل التبويبات: تصغير وإخفاء المقدمة الكبيرة لتناسب ارتفاع الهاتف
-  if (frame.closest('.tab')) style.textContent += '.store-hero{display:none!important}body{zoom:.75}';
+  // الخصوصية ومن نحن داخل التبويب: بدون شريط الموقع العلوي
+  if (frame.closest('.tab') && !path.startsWith('app/')) style.textContent += 'body>header,footer{display:none!important}';
   doc.head.appendChild(style);
 }
 
@@ -275,27 +280,118 @@ $('wg-play').onclick = () => {
   if (WEEK_PAGES[title]) openPage(WEEK_PAGES[title], title);   // الرسوم تُخصم داخل صفحة اللعبة
 };
 
+// ═════════ المتصدرين ═════════
+let ranks = [];
+async function loadRanks() {
+  const get = p => sbFetch(p, { method: 'GET' });
+  const [rows, m, c, x] = await Promise.all([
+    get('/rest/v1/system?select=id,name,country,level,avatar_url,time-in-web,status&order=level.desc&limit=100'),
+    get('/rest/v1/matches?status=eq.active&select=p1_id,p2_id'),
+    get('/rest/v1/chess?status=eq.active&select=white_id,black_id'),
+    get('/rest/v1/xo?status=eq.active&select=p1_id,p2_id')
+  ]);
+  if (!Array.isArray(rows)) { if (!ranks.length) $('rk-list').innerHTML = '<li class="empty">تعذّر تحميل المتصدرين</li>'; return; }
+  const busy = new Set([m, c, x].flatMap(l => Array.isArray(l) ? l.flatMap(r => Object.values(r).map(Number)) : []));
+  ranks = rows.filter(u => u.status !== 'blocked').map((u, i) => ({ ...u, rank: i + 1,
+    state: busy.has(Number(u.id)) ? 'busy' : Date.now() - new Date(u['time-in-web'] || 0).getTime() <= 12000 ? 'on' : '' }));
+  paintRanks();
+}
+function paintRanks() {
+  const q = $('rk-search').value.trim().toLowerCase();
+  const list = ranks.filter(u => !q || `${u.name || ''} ${u.country || ''}`.toLowerCase().includes(q));
+  const rows = list.map(u => {
+    const li = document.createElement('li');
+    li.className = (u.rank <= 3 ? 'top top' + u.rank : '') + (currentUser && u.id === currentUser.id ? ' mine' : '');
+    li.innerHTML = '<b class="pos"></b><span class="avatar"></span><div><strong></strong><small></small></div><em></em>';
+    li.querySelector('.pos').textContent = u.rank;
+    paintAvatar(li.querySelector('.avatar'), u);
+    li.querySelector('strong').textContent = u.name || 'لاعب';
+    li.querySelector('small').textContent = [u.country, u.state === 'busy' ? 'في مباراة' : u.state === 'on' ? 'متصل' : ''].filter(Boolean).join(' • ');
+    li.querySelector('em').textContent = u.level || 0;
+    return li;
+  });
+  $('rk-list').replaceChildren(...rows);
+  if (!rows.length) $('rk-list').innerHTML = '<li class="empty">لا توجد نتائج</li>';
+}
+
 // ═════════ النوافذ: إعدادات ورسائل ═════════
-function openSheet(name) { $('m-' + name).classList.add('open'); }
+const SITE_URL = new URL('../', location.href).href;
+const STORE_URL = 'https://play.google.com/store/apps/details?id=com.egytech.dawry3bakera';
+
 function closeSheets() { document.querySelectorAll('.modal:not(#m-search)').forEach(m => m.classList.remove('open')); }
-function openMessages() { $('msg-panel').classList.add('open'); loadMyMessages(); }   // من index-boot.js
+function openSettings() {
+  const u = currentUser;
+  if (!u) return;
+  $('set-name').textContent = u.name || 'لاعب';
+  $('set-email').textContent = u.email || '';
+  $('set-country').textContent = u.country || '';
+  paintAvatar($('set-avatar'), u);
+  closeSheets();
+  $('m-settings').classList.add('open');
+}
+function openMessages() {
+  closeSheets();
+  $('msg-panel').classList.add('open');
+  loadMyMessages();                          // من index-boot.js
+}
 document.querySelectorAll('.modal:not(#m-search)').forEach(m => m.addEventListener('click', e => {
   if (e.target === m) m.classList.remove('open');
 }));
 
-async function redownload() {
-  closeSheets();
-  await AppCache.clear();
-  enterApp();
+function openBrowser(url) {
+  const app = window.AndroidApp;
+  if (!app) return window.open(url, '_blank', 'noopener');
+  if (app.openBrowser) app.openBrowser(url);
+  else toast('حدّث التطبيق لفتح الرابط');
+}
+const visitSite = () => openBrowser(SITE_URL);
+const rateApp = () => openBrowser(STORE_URL);
+
+async function sendMessage(event) {
+  event.preventDefault();
+  const text = $('msg-text').value.trim();
+  if (!text || !currentUser) return;
+  $('msg-send').disabled = true;
+  const res = await sbFetch('/rest/v1/contact', { method: 'POST',
+    body: JSON.stringify({ from: currentUser.email, to: 'admin', type: 'message', content: text }) });
+  $('msg-send').disabled = false;
+  if (!Array.isArray(res)) return toast('تعذّر الإرسال، حاول مرة أخرى');
+  $('msg-text').value = '';
+  toast('تم إرسال رسالتك');
 }
 
-// Google Play يشترط وسيلة داخل التطبيق لطلب حذف الحساب
-async function requestDelete() {
-  if (!currentUser || !confirm('إرسال طلب حذف حسابك وبياناته للإدارة؟')) return;
-  const res = await sbFetch('/rest/v1/contact', { method: 'POST',
-    body: JSON.stringify({ from: currentUser.email, to: 'admin', type: 'message', content: 'طلب حذف الحساب وكل بياناته (من التطبيق)' }) });
-  closeSheets();
-  toast(Array.isArray(res) ? 'تم إرسال طلب الحذف' : 'تعذّر الإرسال، حاول لاحقاً');
+// نفس خطوات js/myaccount.js
+async function uploadAvatar(input) {
+  const file = input.files[0];
+  input.value = '';
+  if (!file || !currentUser) return;
+  if (file.size > 2 * 1024 * 1024) return toast('حجم الصورة يجب ألا يتجاوز 2 ميغابايت');
+  $('set-photo').disabled = true;
+  toast('جاري رفع الصورة…');
+  const name = `avatar_${currentUser.id}.${file.name.split('.').pop().toLowerCase()}`;
+  try {
+    const up = await fetch(`${SB_URL}/storage/v1/object/avatars/${name}`, { method: 'POST',
+      headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': file.type, 'x-upsert': 'true' }, body: file });
+    if (!up.ok) throw new Error(up.status);
+    const url = `${SB_URL}/storage/v1/object/public/avatars/${name}?v=${Date.now()}`;
+    const res = await sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, { method: 'PATCH', body: JSON.stringify({ avatar_url: url }) });
+    if (!Array.isArray(res) || !res.length) throw new Error('save');
+    currentUser.avatar_url = url;
+    localStorage.setItem('genius_user', JSON.stringify(currentUser));
+    paintHud(); paintAvatar($('set-avatar'), currentUser);
+    toast('تم تغيير الصورة');
+  } catch (e) { console.warn(e); toast('فشل رفع الصورة'); }
+  $('set-photo').disabled = false;
+}
+
+// حذف فعلي (مثل صفحة حسابي في الموقع)
+async function deleteAccount() {
+  if (!currentUser || !confirm('حذف حسابك نهائياً؟ لا يمكن التراجع.')) return;
+  if (!confirm('تأكيد أخير: ستُحذف بياناتك بشكل دائم. متابعة؟')) return;
+  const res = await sbFetch(`/rest/v1/system?id=eq.${currentUser.id}`, { method: 'DELETE' });
+  if (!Array.isArray(res) || !res.length) return toast('تعذّر حذف الحساب، حاول لاحقاً');
+  doLogout();
+  toast('تم حذف الحساب');
 }
 
 // تحل محل دالة auth.js

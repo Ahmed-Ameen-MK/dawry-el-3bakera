@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>المتجر</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<link rel="stylesheet" href="common.css">
+<link rel="stylesheet" href="store.css">
+</head>
+<body>
+<div id="store-preloader">جاري تحميل المتجر…</div>
+<div class="app">
+  <nav class="side">
+    <button class="navbtn on" data-shelf="exclusion-grid"><i class="fa-solid fa-wand-magic-sparkles"></i> أدوات المباراة</button>
+    <button class="navbtn" data-shelf="chars-grid"><i class="fa-solid fa-users"></i> الأصدقاء</button>
+    <button class="navbtn" data-shelf="prizes-grid"><i class="fa-solid fa-trophy"></i> الجوائز</button>
+    <div class="balance" id="balance-area"></div>
+  </nav>
+  <div class="main">
+    <div class="shelf" id="exclusion-grid"></div>
+    <div class="shelf" id="chars-grid" hidden></div>
+    <div class="shelf" id="prizes-grid" hidden></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-confirm">
+  <div class="modal-box">
+    <img class="modal-img" id="modal-item-img" alt="">
+    <div class="modal-title" id="modal-item-name"></div>
+    <div class="modal-sub" id="modal-item-sub"></div>
+    <div class="modal-price">رصيدك <span id="modal-before"></span> ← <span id="modal-after"></span> (السعر <span id="modal-cost"></span>)</div>
+    <div class="modal-actions">
+      <button class="ok" id="modal-confirm-btn" onclick="confirmPurchase()">تأكيد الشراء</button>
+      <button onclick="closeModal()">إلغاء</button>
+    </div>
+  </div>
+</div>
+<div class="modal-overlay" id="modal-char-info">
+  <div class="modal-box">
+    <img class="modal-img" id="charinfo-img" alt="">
+    <div class="modal-title" id="charinfo-name"></div>
+    <div id="charinfo-props"></div>
+    <ul id="charinfo-list"></ul>
+    <div class="modal-actions"><button class="ok" onclick="closeCharInfo()">حسناً</button></div>
+  </div>
+</div>
+<div class="toast" id="toast"><i></i> <span id="toast-msg"></span></div>
+
+<script src="../js/core.js"></script>
+<script src="../js/store.js"></script>
+<script src="store-ui.js"></script>
+</body>
+</html>

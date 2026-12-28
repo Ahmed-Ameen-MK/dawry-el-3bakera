@@ -9,10 +9,6 @@
  "../xo.html",
  "../sudoku.html",
  "../kanji-memory.html",
- "../store.html",
- "../calendar.html",
- "../leaderboard.html",
- "../myaccount.html",
  "../privacy-policy.html",
  "../aboutus.html",
  "../week/suterday/game.html",
@@ -128,5 +124,13 @@
  "../week/suterday/assets/bootF.png",
  "../week/suterday/assets/bootB.png",
  "../week/sunday/assets/coin.png",
- "../week/sunday/assets/trophy.png"
+ "../week/sunday/assets/trophy.png",
+ "store.html",
+ "store.css",
+ "store-ui.js",
+ "checkin.html",
+ "checkin.css",
+ "common.css",
+ "auth.html",
+ "../js/app-return.js"
 ]

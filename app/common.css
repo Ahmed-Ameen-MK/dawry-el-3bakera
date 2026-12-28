@@ -1,0 +1,13 @@
+/* أساس مشترك لصفحتي المتجر والتسجيل داخل التطبيق */
+:root{--gold:#ffc61a;--muted:#9aa6c9;--line:rgba(255,255,255,.12)}
+html{font-size:clamp(11px,5.4vh,19px)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{height:100%;overflow:hidden;background:#0a1026;color:#fff;font-family:Cairo,system-ui,sans-serif}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:active{transform:scale(.97)}
+[hidden]{display:none!important}
+.app{height:100%;display:flex;gap:.6rem;padding:.5rem .7rem}
+.side{width:11rem;flex:none;display:flex;flex-direction:column;gap:.35rem;min-height:0}
+.main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
+.navbtn{display:flex;align-items:center;gap:.5rem;padding:.3rem .7rem;border-radius:4px;background:#111a38;font-weight:700;font-size:.9rem;border-right:3px solid transparent}
+.navbtn.on{border-right-color:var(--gold);color:var(--gold);background:#1b2655}

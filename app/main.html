@@ -92,15 +92,13 @@
 <!-- 5) الرئيسية -->
 <section class="screen" id="s-home">
   <header class="hud">
-    <button class="profile" onclick="openPage('../myaccount.html','حسابي')">
-      <span class="avatar" id="h-avatar">؟</span><span class="pname" id="h-name">لاعب</span>
-    </button>
+    <div class="me"><span class="avatar" id="h-avatar">؟</span><span class="pname" id="h-name">لاعب</span></div>
     <span class="grow"></span>
-    <button class="ibtn" onclick="openSheet('settings')" aria-label="الإعدادات"><i class="fa-solid fa-gear"></i></button>
-    <button class="ibtn" id="nav-msg-btn" onclick="openMessages()" aria-label="الرسائل"><i class="fa-solid fa-envelope"></i><span class="dot" id="nav-msg-dot"></span></button>
-    <div class="chip" title="نقاط الصدارة"><i class="fa-solid fa-ranking-star"></i><b id="h-points">0</b></div>
-    <div class="chip" title="الكوينز"><img src="../coin.png" alt="" onerror="this.outerHTML='🪙'"><b id="h-coins">0</b></div>
-    <button class="chip" title="ترتيبك" onclick="openPage('../leaderboard.html','المتصدرون')"><i class="fa-solid fa-trophy"></i><b id="h-rank">#-</b></button>
+    <div class="stat" dir="ltr" title="الكوينز"><img src="../coin.png" alt="" onerror="this.outerHTML='🪙'"><i class="x">×</i><b id="h-coins">0</b></div>
+    <div class="stat" dir="ltr" title="نقاط الصدارة"><i class="fa-solid fa-ranking-star"></i><i class="x">×</i><b id="h-points">0</b></div>
+    <button class="stat" dir="ltr" title="ترتيبك" onclick="openTab('rank')"><i class="fa-solid fa-trophy"></i><b id="h-rank">#-</b></button>
+    <button class="hbtn" id="nav-msg-btn" onclick="openMessages()" aria-label="الرسائل"><i class="fa-solid fa-envelope"></i><span class="dot" id="nav-msg-dot"></span></button>
+    <button class="hbtn" onclick="openSettings()" aria-label="الإعدادات"><i class="fa-solid fa-gear"></i></button>
   </header>
 
   <div class="tabs">
@@ -133,8 +131,19 @@
       </section>
     </div>
 
-    <div class="tab" id="t-store"><iframe data-src="../store.html" title="المتجر"></iframe></div>
-    <div class="tab" id="t-checkin"><iframe data-src="../calendar.html" title="التسجيل اليومي"></iframe></div>
+    <div class="tab" id="t-store"><iframe data-src="store.html" title="المتجر"></iframe></div>
+    <div class="tab" id="t-checkin"><iframe data-src="checkin.html" title="التسجيل اليومي"></iframe></div>
+    <div class="tab" id="t-privacy"><iframe data-src="../privacy-policy.html" title="سياسة الخصوصية"></iframe></div>
+    <div class="tab" id="t-about"><iframe data-src="../aboutus.html" title="من نحن"></iframe></div>
+    <div class="tab" id="t-rank">
+      <aside class="rank-me">
+        <h3>ترتيبك</h3>
+        <b id="rk-pos">#-</b>
+        <span id="rk-points">0 نقطة صدارة</span>
+        <input id="rk-search" type="search" placeholder="ابحث عن لاعب أو دولة" oninput="paintRanks()">
+      </aside>
+      <ol id="rk-list"></ol>
+    </div>
   </div>
 
   <nav class="bottombar">
@@ -142,6 +151,7 @@
     <button data-tab="event"><i class="fa-solid fa-fire"></i><span>الحدث</span></button>
     <button data-tab="store"><i class="fa-solid fa-store"></i><span>المتجر</span></button>
     <button data-tab="checkin"><i class="fa-solid fa-calendar-check"></i><span>التسجيل</span></button>
+    <button data-tab="rank"><i class="fa-solid fa-ranking-star"></i><span>المتصدرين</span></button>
   </nav>
 </section>
 
@@ -160,24 +170,41 @@
 
 <!-- الإعدادات -->
 <div class="modal" id="m-settings">
-  <div class="box">
-    <div class="box-head"><h3>الإعدادات</h3><button class="ibtn" onclick="closeSheets()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
-    <div class="set-grid">
-      <button onclick="openPage('../myaccount.html','حسابي')"><i class="fa-solid fa-user"></i>حسابي</button>
-      <button onclick="openPage('../privacy-policy.html','سياسة الخصوصية')"><i class="fa-solid fa-shield-halved"></i>سياسة الخصوصية</button>
-      <button onclick="openPage('../aboutus.html','من نحن')"><i class="fa-solid fa-circle-info"></i>من نحن</button>
-      <button onclick="redownload()"><i class="fa-solid fa-rotate"></i>إعادة تحميل الملفات</button>
-      <button onclick="requestDelete()"><i class="fa-solid fa-user-xmark"></i>طلب حذف الحساب</button>
-      <button class="danger" onclick="doLogout()"><i class="fa-solid fa-right-from-bracket"></i>تسجيل الخروج</button>
+  <div class="panel">
+    <div class="panel-head"><h3>الإعدادات</h3><button class="hbtn" onclick="closeSheets()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="settings">
+      <section class="ident">
+        <span class="avatar big" id="set-avatar">؟</span>
+        <b id="set-name">—</b>
+        <small id="set-email" dir="ltr"></small>
+        <small id="set-country"></small>
+        <button class="pbtn" id="set-photo" onclick="document.getElementById('avatar-file').click()">تغيير الصورة الشخصية</button>
+        <input type="file" id="avatar-file" accept="image/*" hidden onchange="uploadAvatar(this)">
+      </section>
+      <nav class="menu">
+        <button onclick="visitSite()"><i class="fa-solid fa-globe"></i><span>زيارة موقعنا الإلكتروني</span></button>
+        <button onclick="event.stopPropagation();openMessages()"><i class="fa-solid fa-paper-plane"></i><span>أرسل لنا رسالة</span></button>
+        <button onclick="rateApp()"><i class="fa-solid fa-star"></i><span>قيّمنا</span></button>
+        <button onclick="openTab('privacy')"><i class="fa-solid fa-shield-halved"></i><span>سياسة الخصوصية</span></button>
+        <button onclick="openTab('about')"><i class="fa-solid fa-circle-info"></i><span>من نحن</span></button>
+        <button onclick="doLogout()"><i class="fa-solid fa-right-from-bracket"></i><span>تسجيل الخروج</span></button>
+        <button class="danger" onclick="deleteAccount()"><i class="fa-solid fa-user-xmark"></i><span>حذف الحساب</span></button>
+      </nav>
     </div>
   </div>
 </div>
 
 <!-- الرسائل -->
 <div class="modal" id="msg-panel">
-  <div class="box">
-    <div class="box-head"><h3>الرسائل</h3><button class="ibtn" onclick="closeSheets()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
-    <div id="my-replies-list"></div>
+  <div class="panel">
+    <div class="panel-head"><h3>الرسائل</h3><button class="hbtn" onclick="closeSheets()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="msg-body">
+      <div id="my-replies-list"></div>
+      <form onsubmit="sendMessage(event)">
+        <textarea id="msg-text" maxlength="1000" placeholder="اكتب رسالتك للإدارة…"></textarea>
+        <button class="pbtn gold" id="msg-send">إرسال</button>
+      </form>
+    </div>
   </div>
 </div>
 
@@ -188,6 +215,7 @@
     <span id="web-title"></span>
   </div>
   <div id="web-holder"></div>
+  <div class="rail-space"></div>
 </div>
 
 <div id="toast" role="status"></div>
