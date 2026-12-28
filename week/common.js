@@ -122,7 +122,7 @@
     spend,
     score(n) { if (n <= best) return; best = n; if (!saveTimer) saveTimer = setTimeout(saveBest, 800); },
     // يرجع وعداً لا يتحقق إلا بعد الدخول الفعلي للعبة
-    enter({ key, day, dayName }) {
+    enter({ key, day, dayName, free }) {
       col = key + '-highscore';
       return new Promise(async resolve => {
         try {
@@ -143,13 +143,14 @@
           const pay = async () => {
             gate('جاري الدخول…', []);
             try {
-              const left = await changeCoins(-FEE);
+              const left = fee ? await changeCoins(-fee) : me.coin;
               if (left === null) return gate(`محتاج ${FEE} coin للدخول. العب أي مباراة لكسب الكوينز 🎮`, [home]);
               $('balance').textContent = left; $('gate').hidden = true; resolve();
             } catch (e) { gate('تعذّر خصم الرسوم، حاول تاني', [['حاول تاني', pay], home]); }
           };
-          if (me.coin < FEE) return gate(`رصيدك ${me.coin} coin ومحتاج ${FEE} للدخول. العب أي مباراة لكسب الكوينز 🎮`, [home]);
-          gate(`الدخول للعبة بـ ${FEE} coin`, [[`ادخل (${FEE} coin)`, pay], home]);
+          const fee = free && free(me.id) ? 0 : FEE; // free: دخول بدون رسوم (تحدده اللعبة)
+          if (me.coin < fee) return gate(`رصيدك ${me.coin} coin ومحتاج ${FEE} للدخول. العب أي مباراة لكسب الكوينز 🎮`, [home]);
+          gate(fee ? `الدخول للعبة بـ ${fee} coin` : 'ادخل وموّن البنزين', [[fee ? `ادخل (${fee} coin)` : 'ادخل', pay], home]);
         } catch (e) { gate('تعذّر تشغيل اللعبة. تأكد من الاتصال ثم أعد تحميل الصفحة', [home]); }
       });
     }
