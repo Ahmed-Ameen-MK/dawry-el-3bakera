@@ -1,96 +1,272 @@
-// مغامرة الإثنين — قاذفة فوق المدينة. السكور = عدد الأهداف العسكرية المدمرة (عمود mon-highscore)
+// مغامرة الإثنين — قاذفة فوق المدينة والبحر. السكور = عدد الأهداف العسكرية المدمرة (عمود mon-highscore)
+// الخريطة: البحر فوق، وتحته 9 قطاعات (أحياء + قاعدة جوية + وسط البلد)، والعالم بيلف من كل ناحية
 const $=i=>document.getElementById(i),cv=$('c'),g=cv.getContext('2d');
 const VW=1344,VH=756,MX=VW/2,MY=VH/2;
 // ───── إعدادات اللعب ─────
-const SPEED=70,TURN=1.8,FALL=.75,BLAST=52,HOUSE_HIT=30,TANKS=16,CARS=60;
+const SPEED=85,TURN=1.8,FALL=.75,BLAST=52,HOUSE_HIT=30,TANKS=18,BASE_TANKS=6,CARS=230;
 const START_BOMBS=2,BOMB_PRICE=25,TANK_REWARD=100,HOUSE_FINE=25;
+const FUEL=300,FUEL_PRICE=500,CARRIER_HP=3;
 
 // ───── المدينة ─────
 // w عرض المربع، b مستطيلات البيوت جواه [x,y,w,h]
 const TILES={"a":{"w":284,"b":[[203,15,63,120]]},"b":{"w":284,"b":[[184,15,84,122]]},"c":{"w":284,"b":[[17,59,66,77],[106,28,132,107]]},"d":{"w":284,"b":[[17,14,85,57],[17,80,67,56],[144,22,70,49],[228,21,33,55],[208,90,53,35]]},"h":{"w":284,"b":[[14,0,89,28],[166,0,101,141]]},"i":{"w":284,"b":[[198,16,68,87]]},"l":{"w":284,"b":[[22,20,73,51],[211,34,53,67],[29,84,47,68],[170,122,89,30]]},"e":{"w":150,"b":[[16,22,33,41],[16,84,43,50],[57,16,76,119]]},"f":{"w":150,"b":[[16,17,37,45],[63,15,70,54],[16,86,41,50],[63,89,70,47]]},"g":{"w":150,"b":[[16,16,61,51],[89,16,44,49],[16,79,45,56],[86,82,47,53]]},"j":{"w":150,"b":[[16,15,76,51],[99,16,34,48],[16,85,68,52],[92,87,41,50]]}};
-const COLS=[284,150,284,150,284,150,284,150,284,150],NROWS=14,TH=152,RD=44;
-const colX=[];let WW=0;for(const w of COLS){colX.push(WW+RD);WW+=RD+w}
-const WH=NROWS*(TH+RD);
-const VROADS=colX.map(x=>x-RD/2),HROADS=Array.from({length:NROWS},(_,i)=>i*(TH+RD)+RD/2);
+const SW=1388,SH=800,RD=44,TH=156,COLS=[288,152,288,152,288];
+const SEA=1600,WW=SW*3,WH=SEA+SH*3+RD;
+const ROWS_Y=[0,1,2,3].map(r=>SEA+22+r*SH),COLS_X=[0,1,2].map(c=>22+c*SW);
+// مكان القاعدة ووسط البلد [عمود، صف]
+const SPECIAL={'1,0':'base','2,1':'center'};
+// بيوت وسط البلد بإحداثيات الصورة × 1.5 — [x0,y0,x1,y1]
+const CENTER_HOUSES=[[295,0,405,75],[455,0,525,45],[565,0,665,55],[275,135,405,235],[410,155,480,225],[0,0,60,235],[70,150,175,235],[760,40,850,120],[850,0,945,65],[1160,15,1230,90],[1275,0,1420,105],[1130,100,1225,210],[515,280,575,345],[290,345,355,450],[1640,135,1725,205],[1640,345,1730,510],[1840,130,1930,235],[60,345,175,515],[0,440,65,515],[1840,340,1930,415],[1950,340,2016,415],[285,620,400,725],[70,625,175,705],[1545,620,1625,685],[1590,620,1730,720],[1640,740,1730,810],[1840,625,1950,705],[1965,625,2016,700],[865,910,940,1000],[1065,895,1170,1015],[1300,925,1430,1030],[1655,930,1730,1050],[1850,925,1905,985],[1935,925,2016,995]];
+// طيارات القاعدة: مركز الطيارة في الصورة ونوع الرسمة
+const JETS=[[362,202,0],[446,201,1],[258,623,2],[329,621,2],[399,621,2],[469,621,2]];
 const img={};
-const load=Promise.all([...Object.keys(TILES).map(n=>'tile_'+n+'.webp'),...['tank','bomb','btn_home','btn_drop','btn_plus','car_orange','car_white','car_red','car_blue','car_green','car_yellow'].map(n=>n+'.png')]
-  .map(f=>new Promise((ok,no)=>{const i=new Image();i.onload=ok;i.onerror=no;i.src='assets/'+f;img[f.split('.')[0]]=i})));
+const load=Promise.all([...Object.keys(TILES).map(n=>'tile_'+n+'.webp'),...['carrier','ship_big','ship_big2','ship_mid','ship_small','jet0','jet1','jet2','island1','island2','tank','bomb','btn_home','btn_drop','btn_plus','car_orange','car_white','car_red','car_blue','car_green','car_yellow'].map(n=>n+'.png')]
+  .concat(['base.jpg','center.jpg']).map(f=>new Promise((ok,no)=>{const i=new Image();i.onload=ok;i.onerror=no;i.src='assets/'+f;img[f.split('.')[0]]=i})));
 const CARNAMES=['orange','white','red','blue','green','yellow'];
 
 const rand=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.random()*a.length|0];
 const mod=(v,m)=>((v%m)+m)%m,wrap=(d,m)=>mod(d+m/2,m)-m/2;
 const dist=(ax,ay,bx,by)=>Math.hypot(wrap(ax-bx,WW),wrap(ay-by,WH));
 
-const ground=document.createElement('canvas');ground.width=WW;ground.height=WH;const gg=ground.getContext('2d');
+// الأرض متقسمة قطع 1024 حتى تشتغل على التابلت
+const CH=1024,chunks=[];
+for(let y=0;y<WH;y+=CH)for(let x=0;x<WW;x+=CH){const c=document.createElement('canvas');c.width=Math.min(CH,WW-x);c.height=Math.min(CH,WH-y);chunks.push({x,y,c,g:c.getContext('2d')})}
+// يرسم على الأرض بإحداثيات العالم، مع مراعاة اللف عند الحواف
+function paint(x0,y0,x1,y1,fn){
+  for(const ox of[-WW,0,WW])for(const oy of[-WH,0,WH])for(const k of chunks){
+    if(x1+ox<k.x||x0+ox>k.x+k.c.width||y1+oy<k.y||y0+oy>k.y+k.c.height)continue;
+    k.g.save();k.g.translate(ox-k.x,oy-k.y);fn(k.g);k.g.restore();
+  }
+}
 let houses=[];
+function drawSea(q){
+  q.fillStyle='#1d6485';q.fillRect(0,0,WW,SEA);
+  // بقع أعمق وأفتح، ثم موجات صغيرة وزبد متناثر
+  for(let i=0;i<520;i++){const x=rand(0,WW),y=rand(0,SEA),r=rand(70,240),c=Math.random()<.55?'9,52,84':'62,148,170';const gr=q.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,`rgba(${c},.3)`);gr.addColorStop(1,`rgba(${c},0)`);q.fillStyle=gr;q.fillRect(x-r,y-r,r*2,r*2)}
+  q.lineCap='round';
+  for(let i=0;i<9000;i++){const x=rand(0,WW),y=rand(0,SEA),w=rand(7,24),foam=Math.random()<.06;
+    q.strokeStyle=foam?'rgba(230,246,250,.55)':Math.random()<.5?'rgba(140,205,222,.28)':'rgba(8,45,72,.3)';q.lineWidth=foam?3:2;
+    q.beginPath();q.moveTo(x-w,y+2);q.quadraticCurveTo(x,y-rand(2,7),x+w,y);q.stroke()}
+  for(const[n,x,y,s]of[['island2',420,380,1.3],['island1',1700,820,1.7],['island2',2950,300,1],['island1',3800,1180,1.5],['island2',1050,1250,1.5]])
+    q.drawImage(img[n],x-img[n].width*s/2,y-img[n].height*s/2,img[n].width*s,img[n].height*s);
+  // الشاطئ من الناحيتين
+  for(const[edge,d]of[[SEA,-1],[0,1]]){
+    q.fillStyle='#cdb98a';q.fillRect(0,edge+(d<0?-30:0),WW,30);
+    for(let x=0;x<=WW;x+=24){q.beginPath();q.arc(x,edge+d*30,rand(9,18),0,7);q.fill()}
+    q.strokeStyle='#e8f6f8cc';q.lineWidth=5;q.beginPath();for(let x=0;x<=WW;x+=24)q.lineTo(x,edge+d*(52+Math.sin(x/70)*7));q.stroke();
+  }
+}
+function drawRoads(q){
+  q.fillStyle='#535d61';q.fillRect(0,SEA,WW,WH-SEA);
+  for(let i=0;i<14000;i++){q.fillStyle=Math.random()<.5?'#ffffff0a':'#00000012';q.fillRect(rand(0,WW),rand(SEA,WH),rand(1,4),rand(1,3))}
+  q.strokeStyle='#d9dde0';q.lineWidth=2;q.setLineDash([14,12]);q.beginPath();
+  for(const y of ROWS_Y){q.moveTo(0,y);q.lineTo(WW,y)}
+  for(const x of COLS_X){q.moveTo(x,SEA+44);q.lineTo(x,WH-44)}
+  q.stroke();q.setLineDash([]);
+}
+// حي سكني: 5 أعمدة × 4 صفوف من المربعات
+function drawCity(q,X,Y,grid){
+  const xs=[];let x=X;for(const w of COLS){xs.push(x);x+=w+RD}
+  q.strokeStyle='#d9dde0';q.lineWidth=2;q.setLineDash([14,12]);q.beginPath();
+  for(let i=1;i<5;i++)for(let r=0;r<4;r++){q.moveTo(xs[i]-22,Y+r*200+24);q.lineTo(xs[i]-22,Y+r*200+TH-24)}
+  for(let r=1;r<4;r++)for(let i=0;i<5;i++){q.moveTo(xs[i]+18,Y+r*200-22);q.lineTo(xs[i]+COLS[i]-18,Y+r*200-22)}
+  q.stroke();q.setLineDash([]);
+  q.fillStyle='#cfd4d7';
+  for(let i=1;i<5;i++)for(let r=1;r<4;r++)for(let k=-18;k<=15;k+=8)for(const d of[-30,30]){
+    q.fillRect(xs[i]-22+k,Y+r*200-22+d-7,4,14);q.fillRect(xs[i]-22+d-7,Y+r*200-22+k,14,4);
+  }
+  const tiles=[];
+  for(let r=0;r<4;r++)for(let c=0;c<5;c++){
+    const kind=COLS[c]>200?284:150,all=Object.keys(TILES).filter(n=>TILES[n].w===kind);
+    const near=[grid[r*5+c-5],grid[r*5+c-2],grid[r*5+c-10]],free=all.filter(n=>!near.includes(n));
+    const n=grid[r*5+c]=pick(free.length?free:all),px=xs[c],py=Y+r*200,sx_=COLS[c]/kind,sy_=TH/152;
+    tiles.push([n,px,py,COLS[c]]);
+    for(const[bx,by,bw,bh]of TILES[n].b)houses.push({x:px+bx*sx_,y:py+by*sy_,w:bw*sx_,h:bh*sy_});
+  }
+  for(const[n,px,py,w]of tiles)q.drawImage(img['tile_'+n],px,py,w,TH);
+}
 function buildCity(){
-  gg.fillStyle='#535d61';gg.fillRect(0,0,WW,WH);
-  for(let i=0;i<9000;i++){gg.fillStyle=Math.random()<.5?'#ffffff0a':'#00000012';gg.fillRect(rand(0,WW),rand(0,WH),rand(1,4),rand(1,3))}
-  // خطوط الشوارع
-  gg.strokeStyle='#d9dde0';gg.lineWidth=2;gg.setLineDash([14,12]);gg.beginPath();
-  for(const x of VROADS)for(const y of HROADS){gg.moveTo(x,y+38);gg.lineTo(x,y+TH+RD-38)}
-  for(let c=0;c<COLS.length;c++)for(const y of HROADS){gg.moveTo(colX[c]+18,y);gg.lineTo(colX[c]+COLS[c]-18,y)}
-  gg.stroke();gg.setLineDash([]);
-  // ممرات المشاة
-  gg.fillStyle='#cfd4d7';
-  for(const x of VROADS)for(const y of HROADS)for(let k=-18;k<=15;k+=8){
-    for(const s of[-1,1]){
-      const py=mod(y+s*30,WH),px=mod(x+s*30,WW);
-      gg.fillRect(x+k,py-7,4,14);gg.fillRect(px-7,y+k,14,4);
+  houses=[];
+  for(const k of chunks){k.g.clearRect(0,0,k.c.width,k.c.height)}
+  // البحر (بنص الدقة لتوفير الذاكرة) ثم الشوارع
+  const layer=document.createElement('canvas');layer.width=WW/2;layer.height=Math.ceil(WH/2);const q=layer.getContext('2d');
+  q.scale(.5,.5);drawSea(q);
+  for(const k of chunks)k.g.drawImage(layer,k.x/2,k.y/2,k.c.width/2,k.c.height/2,0,0,k.c.width,k.c.height);
+  paint(0,SEA,WW,WH,drawRoads);
+  for(let c=0;c<3;c++)for(let r=0;r<3;r++){
+    const X=c*SW+RD,Y=SEA+r*SH+RD,kind=SPECIAL[c+','+r];
+    if(kind){
+      paint(X,Y,X+1344,Y+756,q=>q.drawImage(img[kind],X,Y));
+      if(kind==='center')for(const[a,b,cc,d]of CENTER_HOUSES)houses.push({x:X+a/1.5,y:Y+b/1.5,w:(cc-a)/1.5,h:(d-b)/1.5});
+    }else{
+      // الحي يترسم مرة واحدة ثم يتلزق على قطع الأرض
+      const grid=[];
+      const tmp=document.createElement('canvas');tmp.width=1344;tmp.height=756;const t=tmp.getContext('2d');
+      t.translate(-X,-Y);t.fillStyle='#535d61';t.fillRect(X,Y,1344,756);drawCity(t,X,Y,grid);
+      paint(X,Y,X+1344,Y+756,q=>q.drawImage(tmp,X,Y));
     }
   }
-  // توزيع الأحياء: كل عمود له كيس عشوائي حتى لا يتكرر نفس المربع جنب بعضه
-  houses=[];
-  const grid=[];
-  for(let r=0;r<NROWS;r++){grid.push([]);for(let c=0;c<COLS.length;c++){
-    // لا يتكرر نفس المربع فوق أو تحت أو على بعد خطوتين
-    const near=[grid[r-1]?.[c],grid[r-2]?.[c],grid[r][c-2],grid[r-1]?.[c-2],r===NROWS-1&&grid[0][c]];
-    const all=Object.keys(TILES).filter(n=>TILES[n].w===COLS[c]),free=all.filter(n=>!near.includes(n));
-    const n=grid[r][c]=pick(free.length?free:all),x=colX[c],y=r*(TH+RD)+RD;
-    gg.drawImage(img['tile_'+n],x,y,COLS[c],TH);
-    for(const[bx,by,bw,bh]of TILES[n].b)houses.push({x:x+bx,y:y+by,w:bw,h:bh});
-  }}
+  buildMini();
 }
+const mini=document.createElement('canvas');mini.width=200;mini.height=Math.round(200*WH/WW);
+function buildMini(){const q=mini.getContext('2d'),s=200/WW;for(const k of chunks)q.drawImage(k.c,k.x*s,k.y*s,k.c.width*s+.5,k.c.height*s+.5)}
+
+// ───── شبكة الطرق ─────
+// كل نقطة تقاطع، وجيرانها. العربيات والدبابات بتمشي من نقطة للتانية وتختار طريقها عند كل تقاطع
+const nodes=new Map(),carEdges=[],tankEdges=[],baseEdges=[];
+function node(x,y){
+  x=Math.round(mod(x,WW));y=Math.round(y);const k=x+','+y;
+  if(!nodes.has(k))nodes.set(k,{x,y,n:[]});return nodes.get(k);
+}
+function link(a,b,mil){
+  if(a===b||a.n.some(e=>e.to===b))return;
+  a.n.push({to:b,mil});b.n.push({to:a,mil});tankEdges.push([a,b]);(mil?baseEdges:carEdges).push([a,b]);
+}
+const line=(pts,mil)=>pts.slice(1).forEach((p,i)=>link(node(...pts[i]),node(...p),mil));
+(function buildRoads(){
+  // نقاط اتصال القطاعات بالشوارع الرئيسية
+  const hx=ROWS_Y.map(()=>new Set(COLS_X)),vy=COLS_X.map(()=>new Set(ROWS_Y));
+  const lines=[];
+  for(let c=0;c<3;c++)for(let r=0;r<3;r++){
+    const X=c*SW+RD,Y=SEA+r*SH+RD,L=COLS_X[c],R=L+SW,T=ROWS_Y[r],B=ROWS_Y[r+1],kind=SPECIAL[c+','+r];
+    // يحوّل إحداثيات الصورة لإحداثيات العالم، والخارج من الحافة يوصل بالشارع الرئيسي
+    const at=([px,py])=>{
+      const x=px<0?L:px>1344?R:X+px,y=py<0?T:py>756?B:Y+py;
+      if(px<0)vy[c].add(y);if(px>1344)vy[(c+1)%3].add(y);if(py<0)hx[r].add(x);if(py>756)hx[r+1].add(x);
+      return[x,y];
+    };
+    const add=(pts,mil)=>lines.push([pts.map(at),mil]);
+    if(!kind){
+      const xs=[266,462,794,990],ys=[178,378,578];
+      for(const x of xs)add([[x,-9],[x,ys[0]],[x,ys[1]],[x,ys[2]],[x,999]]);
+      for(const y of ys)add([[-9,y],[xs[0],y],[xs[1],y],[xs[2],y],[xs[3],y],[1999,y]]);
+    }else if(kind==='center'){
+      const O=[671,379],ring=Array.from({length:16},(_,i)=>[Math.round(O[0]+124*Math.cos(i*Math.PI/8)),Math.round(O[1]+124*Math.sin(i*Math.PI/8))]);
+      add([...ring,ring[0]]);
+      const E=ring[0],SE=ring[2],S=ring[4],SW_=ring[6],W=ring[8],NW=ring[10],NE=ring[14];
+      add([[-9,379],[150,379],W]);add([E,[993,379],[1185,379],[1999,379]]);add([S,[671,999]]);
+      add([[150,-9],[150,197],[150,379],[150,663],[150,999]]);
+      add([[993,-9],[993,187],[993,379],[993,577],[993,999]]);
+      add([[1185,-9],[1185,190],[1185,379],[1185,577],[1185,999]]);
+      add([[-9,197],[150,197],[300,193],[362,170],[407,143],NW]);
+      add([NE,[867,190],[993,187],[1185,190],[1999,190]]);
+      add([SE,[880,577],[993,577],[1185,577],[1999,577]]);
+      add([SW_,[407,640],[333,663],[150,663],[-9,663]]);
+    }else{
+      add([[-9,379],[150,379],[671,379],[1000,379],[1185,379],[1999,379]],true);
+      add([[150,-9],[150,195],[150,379],[150,506],[150,999]]);
+      add([[1000,-9],[1000,195],[1000,379],[1000,575],[1000,999]]);
+      add([[1185,-9],[1185,195],[1185,379],[1185,575],[1185,999]]);
+      add([[671,-9],[671,379],[671,506],[671,999]],true);
+      add([[671,379],[867,195],[1000,195],[1185,195],[1999,195]],true);
+      add([[671,379],[887,575],[1000,575],[1185,575],[1999,575]],true);
+      add([[-9,195],[150,195]]);add([[-9,506],[150,506],[671,506]],true);
+    }
+  }
+  for(const[p,mil]of lines)line(p,mil);
+  hx.forEach((set,r)=>{const a=[...set].sort((m,n)=>m-n);line([...a,a[0]].map(x=>[x,ROWS_Y[r]]))});
+  vy.forEach((set,c)=>line([...set].sort((m,n)=>m-n).map(y=>[COLS_X[c],y])));
+})();
 
 // ───── العربيات والدبابات ─────
-// v: شارع رأسي أو أفقي، dir اتجاه الحركة على المحور
 let cars=[],tanks=[];
-const place=(o)=>{o.x=o.v?mod(o.road+o.lane,WW):mod(o.s,WW);o.y=o.v?mod(o.s,WH):mod(o.road+o.lane,WH);return o};
-function makeCars(){
-  cars=[];
-  for(let i=0;i<CARS;i++){
-    const v=Math.random()<.5,road=pick(v?VROADS:HROADS),dir=Math.random()<.5?1:-1,parked=i%3===0;
-    // حارة اليمين للمتحركة، وجنب الرصيف للواقفة
-    const lane=(v?-dir:dir)*(parked?15:9);
-    cars.push(place({v,road,dir,lane,s:rand(0,v?WH:WW),speed:parked?0:rand(35,75),img:'car_'+pick(CARNAMES)}));
-  }
+function setPos(o){
+  const dx=wrap(o.b.x-o.a.x,WW),dy=o.b.y-o.a.y,len=Math.hypot(dx,dy)||1,k=o.d/len;
+  o.ux=dx/len;o.uy=dy/len;o.len=len;
+  // حارة اليمين
+  o.x=mod(o.a.x+dx*k-o.uy*o.lane,WW);o.y=mod(o.a.y+dy*k+o.ux*o.lane,WH);
 }
-function newTank(offscreen){
+function onRoad(edges,img_,speed,lane){
+  let[a,b]=pick(edges);if(Math.random()<.5)[a,b]=[b,a];
+  const o={a,b,d:0,lane,speed,img:img_};setPos(o);o.d=rand(0,o.len);setPos(o);o.ang=Math.atan2(o.uy,o.ux);return o;
+}
+function makeCars(){cars=Array.from({length:CARS},()=>onRoad(carEdges,'car_'+pick(CARNAMES),rand(35,80),9))}
+function newTank(offscreen,base){
   for(let i=0;i<60;i++){
-    const v=Math.random()<.5,road=pick(v?VROADS:HROADS);
-    const t=place({v,road,lane:0,dir:Math.random()<.5?1:-1,s:rand(0,v?WH:WW),speed:Math.random()<.4?0:rand(10,24),img:'tank'});
+    const t=onRoad(base?baseEdges:tankEdges,'tank',Math.random()<.4?0:rand(10,24),0);
     const seen=offscreen&&Math.abs(wrap(t.x-cam.x,WW))<760&&Math.abs(wrap(t.y-cam.y,WH))<460;
-    if(!seen&&!tanks.some(o=>dist(o.x,o.y,t.x,t.y)<170))return tanks.push(t);
+    if(!seen&&!tanks.some(o=>dist(o.x,o.y,t.x,t.y)<150)){t.base=base;return tanks.push(t)}
   }
 }
 function drive(o,dt){
   if(!o.speed)return;
-  // العربية تقف لو قدامها دبابة أو حطام
-  if(o.img!=='tank'&&[...tanks,...wrecks].some(t=>{const dx=wrap(t.x-o.x,WW),dy=wrap(t.y-o.y,WH),ahead=(o.v?dy:dx)*o.dir;return ahead>0&&ahead<46&&Math.abs(o.v?dx:dy)<22}))return;
-  o.s+=o.speed*o.dir*dt;place(o);
+  // العربية اللي قدامها دبابة أو حطام بتلف وترجع
+  if(o.img!=='tank'&&(o.turned=(o.turned||0)-dt)<=0){
+    for(const t of[...tanks,...wrecks]){
+      const dx=wrap(t.x-o.x,WW),dy=wrap(t.y-o.y,WH),ahead=dx*o.ux+dy*o.uy;
+      if(ahead>0&&ahead<42&&Math.abs(dx*o.uy-dy*o.ux)<20){[o.a,o.b]=[o.b,o.a];o.d=o.len-o.d;o.turned=1.5;break}
+    }
+  }
+  o.d+=o.speed*dt;
+  if(o.d>=o.len){
+    let opts=o.b.n.filter(e=>e.to!==o.a&&(o.img==='tank'||!e.mil));
+    const back=o.a;o.a=o.b;o.d-=o.len;
+    if(!opts.length)o.b=back;
+    else{
+      // الأغلب يكمّل على طول
+      const straight=opts.find(e=>(wrap(e.to.x-o.a.x,WW)*o.ux+(e.to.y-o.a.y)*o.uy)/(Math.hypot(wrap(e.to.x-o.a.x,WW),e.to.y-o.a.y)||1)>.9);
+      o.b=(straight&&Math.random()<.65?straight:pick(opts)).to;
+    }
+  }
+  setPos(o);o.ang+=wrap(Math.atan2(o.uy,o.ux)-o.ang,Math.PI*2)*Math.min(1,dt*9);
+}
+
+// ───── الأسطول والطيارات ─────
+let ships=[],jets=[];
+function makeShips(){const keep=jets;makeFleet();jets=keep}
+function makeFleet(){
+  // [صورة، x، y، سرعة] — كل صف مية له سرعة واحدة حتى السفن ما تخبطش في بعض
+  const lanes=[[250,18,[['ship_big',300],['ship_mid',1500],['ship_big2',2600],['ship_small',3500]]],
+    [520,26,[['ship_mid',900],['ship_small',2000],['ship_big',3200]]],
+    [1090,22,[['ship_small',200],['ship_big2',1300],['ship_mid',2500],['ship_big',3600]]],
+    [1400,30,[['ship_mid',600],['ship_small',1900],['ship_big2',3000]]]];
+  ships=lanes.flatMap(([y,speed,list])=>list.map(([n,x])=>({img:n,x,y,speed,hp:1,r:n==='ship_small'?28:n==='ship_mid'?70:100})));
+  ships.push({img:'carrier',x:COLS_X[1]+700,y:800,speed:14,hp:CARRIER_HP,r:230});
+  const X=SW+RD,Y=SEA+RD;
+  jets=JETS.map(([x,y,n])=>({img:'jet'+n,x:X+x,y:Y+y,speed:0}));
+}
+// المسافة من نقطة القصف للسفينة (جسمها مستطيل طويل)
+function shipDist(s,x,y){
+  const w=img[s.img].width/2,h=img[s.img].height/2;
+  return Math.hypot(Math.max(0,Math.abs(wrap(x-s.x,WW))-w/2),Math.max(0,Math.abs(wrap(y-s.y,WH))-h*.36));
 }
 
 // ───── الحالة ─────
-let cam,heading,want,bombs,kills,high=0,falling=null,state='wait',fx=[],floats=[],wrecks=[],respawn=[],shake=0,overIn=0,toast=null,buying=false,sound=true,clock=0,ac;
+let fuel=FUEL,fuelSaved=0,refueling=false,cam,heading,want,bombs,kills,high=0,falling=null,state='wait',fx=[],floats=[],wrecks=[],respawn=[],shake=0,overIn=0,toast=null,buying=false,sound=true,clock=0,ac;
 function reset(){
   buildCity();
-  // البداية فوق تقاطع، والطيارة متجهة لأعلى
-  cam={x:VROADS[4],y:HROADS[7]+90};heading=want=-Math.PI/2;
+  // البداية جنوب القاعدة الجوية والطيارة متجهة لأعلى
+  cam={x:COLS_X[1]+22+671,y:ROWS_Y[1]+90};heading=want=-Math.PI/2;
   bombs=START_BOMBS;kills=0;falling=null;fx=[];floats=[];wrecks=[];respawn=[];tanks=[];shake=0;overIn=0;
-  makeCars();
+  makeFleet();makeCars();
   // أول دبابة قدامك على طول
-  tanks.push(place({v:true,road:VROADS[4],lane:0,dir:1,s:HROADS[6],speed:0,img:'tank'}));
-  for(let i=1;i<TANKS;i++)newTank(false);
+  const first={a:node(cam.x,ROWS_Y[1]),b:node(cam.x,SEA+RD+506),d:100,lane:0,speed:0,img:'tank',base:true};
+  setPos(first);first.ang=-Math.PI/2;tanks.push(first);
+  for(let i=1;i<TANKS;i++)newTank(false,i<BASE_TANKS);
+}
+
+// ───── البنزين ─────
+// محفوظ لكل لاعب طول يوم الإثنين: الدور الجديد أو إعادة التحميل لا يملأ الخزان
+const userId=()=>{try{return JSON.parse(localStorage.getItem('genius_user')).id}catch{return 0}};
+const fuelDay=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo'}).format(new Date());
+const fuelKey=id=>'week_mon_fuel_'+id;
+function readFuel(id){try{const f=JSON.parse(localStorage.getItem(fuelKey(id)));if(f&&f.day===fuelDay())return Math.max(0,Math.min(FUEL,f.left))}catch{}return FUEL}
+function saveFuel(){fuelSaved=fuel;try{localStorage.setItem(fuelKey(userId()),JSON.stringify({day:fuelDay(),left:fuel}))}catch{}}
+addEventListener('pagehide',()=>{if(state!=='wait')saveFuel()});
+async function refuel(){
+  if(refueling)return;refueling=true;
+  const ok=await Week.spend(FUEL_PRICE);refueling=false;
+  if(ok){fuel=FUEL;saveFuel();say('⛽ الخزان اتملى  (-'+FUEL_PRICE+' coin)');tone('square',220,660,.4,.1);resume()}
+  else if(fuel<=0)outOfFuel('رصيدك لا يكفي لتموين البنزين');
+  else{say('محتاج '+FUEL_PRICE+' coin لتموين البنزين');resume()}
+}
+function outOfFuel(note){
+  state='nofuel';
+  menu((note||'⛽ خلص البنزين!')+'\nالأهداف العسكرية المدمرة: '+kills,[['تموين ('+FUEL_PRICE+' coin)',refuel],['الرئيسية',()=>location.href='/']]);
+}
+function askFuel(){
+  if(fuel>FUEL-10)return say('الخزان مليان');
+  state='pause';menu('تموين الخزان بالكامل بـ '+FUEL_PRICE+' coin؟',[['موّن',refuel],['رجوع',resume]]);
 }
 
 // ───── الصوت ─────
@@ -114,40 +290,53 @@ function drop(){
   bombs--;falling={t:0};tone('sine',1500,300,FALL,.12);
 }
 function float(x,y,s,color){floats.push({x,y,s,color,life:1.6})}
-function scorch(x,y,r){
+function scorch(gg,x,y,r){
   // الأثر المتفحم يترسم على الأرض نفسها ويفضل موجود (مع مراعاة حواف العالم)
-  const blobs=Array.from({length:14},()=>({a:rand(0,7),d:rand(0,r*.65),r:rand(r*.2,r*.5)}));
-  const bits=Array.from({length:45},()=>({a:rand(0,7),d:rand(r*.4,r*1.35),s:rand(1.5,5)}));
-  for(const ox of[-WW,0,WW])for(const oy of[-WH,0,WH]){
-    const cx=x+ox,cy=y+oy;if(cx<-90||cy<-90||cx>WW+90||cy>WH+90)continue;
-    const q=gg.createRadialGradient(cx,cy,3,cx,cy,r*1.15);q.addColorStop(0,'#0b0807f5');q.addColorStop(.55,'#17100ccc');q.addColorStop(1,'#1a120c00');
-    gg.fillStyle=q;gg.beginPath();gg.arc(cx,cy,r*1.15,0,7);gg.fill();
-    gg.fillStyle='#0d0a0899';for(const b of blobs){gg.beginPath();gg.arc(cx+Math.cos(b.a)*b.d,cy+Math.sin(b.a)*b.d,b.r,0,7);gg.fill()}
-    gg.fillStyle='#14100e';for(const b of bits)gg.fillRect(cx+Math.cos(b.a)*b.d,cy+Math.sin(b.a)*b.d,b.s,b.s*.7);
-  }
+  let n=(x*7+y*13)|0;const rnd=(a,b)=>a+(b-a)*(((n=(n*1103515245+12345)&0x7fffffff)>>8)%1000)/1000;
+  const blobs=Array.from({length:14},()=>({a:rnd(0,7),d:rnd(0,r*.65),r:rnd(r*.2,r*.5)}));
+  const bits=Array.from({length:45},()=>({a:rnd(0,7),d:rnd(r*.4,r*1.35),s:rnd(1.5,5)}));
+  const q=gg.createRadialGradient(x,y,3,x,y,r*1.15);q.addColorStop(0,'#0b0807f5');q.addColorStop(.55,'#17100ccc');q.addColorStop(1,'#1a120c00');
+  gg.fillStyle=q;gg.beginPath();gg.arc(x,y,r*1.15,0,7);gg.fill();
+  gg.fillStyle='#0d0a0899';for(const b of blobs){gg.beginPath();gg.arc(x+Math.cos(b.a)*b.d,y+Math.sin(b.a)*b.d,b.r,0,7);gg.fill()}
+  gg.fillStyle='#14100e';for(const b of bits)gg.fillRect(x+Math.cos(b.a)*b.d,y+Math.sin(b.a)*b.d,b.s,b.s*.7);
 }
 function particles(x,y,n,kind){
   for(let i=0;i<n;i++){
     const a=rand(0,7),s=kind==='smoke'?rand(5,45):kind==='debris'?rand(90,300):rand(20,190);
-    const life=kind==='smoke'?rand(1.2,2.4):rand(.35,.85);
+    const life=kind==='smoke'?rand(1.2,2.4):kind==='splash'?rand(.5,1.1):rand(.35,.85);
     fx.push({kind,x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life,max:life,size:kind==='debris'?rand(3,7):rand(10,26)});
   }
 }
+function destroyed(x,y,hits=1){
+  kills++;high=Math.max(high,kills);Week.score(kills);Week.earn(TANK_REWARD*hits);
+  float(x,y-30,'+'+TANK_REWARD*hits+' coin','#ffd84a');
+  [523,784,1046].forEach((f,i)=>setTimeout(()=>tone('triangle',f,f,.18,.2),i*80));
+}
 async function impact(){
   const x=mod(cam.x,WW),y=mod(cam.y,WH);
-  const hit=tanks.filter(t=>dist(t.x,t.y,x,y)<BLAST);
+  const shipHits=ships.filter(s=>shipDist(s,x,y)<BLAST*.6);
+  const atSea=y<SEA;
+  const hit=tanks.filter(t=>dist(t.x,t.y,x,y)<BLAST),planes=jets.filter(j=>dist(j.x,j.y,x,y)<BLAST);
   const civil=houses.some(h=>{const dx=Math.max(0,Math.abs(wrap(x-h.x-h.w/2,WW))-h.w/2),dy=Math.max(0,Math.abs(wrap(y-h.y-h.h/2,WH))-h.h/2);return Math.hypot(dx,dy)<HOUSE_HIT});
-  scorch(x,y,BLAST);boom();shake=.5;overIn=1.8;
-  particles(x,y,45,'fire');particles(x,y,26,'smoke');particles(x,y,30,'debris');
-  fx.push({kind:'ring',x,y,vx:0,vy:0,life:.45,max:.45},{kind:'flash',x,y,vx:0,vy:0,life:.22,max:.22});
+  boom();shake=.5;overIn=1.8;
+  if(!atSea){paint(x-90,y-90,x+90,y+90,q=>scorch(q,x,y,BLAST));buildMini();particles(x,y,30,'debris')}
+  else if(!shipHits.length)particles(x,y,60,'splash');
+  if(!atSea||shipHits.length){particles(x,y,45,'fire');particles(x,y,26,'smoke');fx.push({kind:'flash',x,y,vx:0,vy:0,life:.22,max:.22})}
+  fx.push({kind:'ring',x,y,vx:0,vy:0,life:.45,max:.45});
   cars=cars.filter(c=>dist(c.x,c.y,x,y)>=BLAST);
   for(const t of hit){
-    tanks.splice(tanks.indexOf(t),1);wrecks.push({...t,speed:0,smoke:10});respawn.push(4);
-    particles(t.x,t.y,25,'fire');
-    kills++;high=Math.max(high,kills);Week.score(kills);Week.earn(TANK_REWARD);
-    float(t.x,t.y-30,'+'+TANK_REWARD+' coin','#ffd84a');
-    [523,784,1046].forEach((f,i)=>setTimeout(()=>tone('triangle',f,f,.18,.2),i*80));
+    tanks.splice(tanks.indexOf(t),1);wrecks.push({...t,speed:0,smoke:10});respawn.push({t:4,base:t.base});
+    particles(t.x,t.y,25,'fire');destroyed(t.x,t.y);
   }
+  for(const j of planes){jets.splice(jets.indexOf(j),1);wrecks.push({...j,smoke:10});particles(j.x,j.y,35,'fire');destroyed(j.x,j.y)}
+  for(const s of shipHits){
+    if(--s.hp>0){(s.fires=s.fires||[]).push({dx:wrap(x-s.x,WW),dy:y-s.y});say('إصابة حاملة الطائرات! باقي '+s.hp);continue}
+    ships.splice(ships.indexOf(s),1);wrecks.push({...s,speed:0,smoke:6,sink:6});
+    for(let i=-2;i<=2;i++)particles(s.x+i*s.r/3,s.y,14,'fire');
+    destroyed(s.x,s.y,s.img==='carrier'?CARRIER_HP:1);
+  }
+  // بعد تدمير الأسطول كله يوصل أسطول جديد
+  if(!ships.length)respawn.push({t:8,fleet:true});
   if(civil){
     float(x,y+20,'أصبت بيوتاً سلمية!','#ff6b6b');
     const taken=await Week.spend(HOUSE_FINE,true);
@@ -167,8 +356,9 @@ function menu(title,buttons){
   $('txt').textContent=title;$('btns').replaceChildren(...buttons.map(([label,fn])=>{const b=document.createElement('button');b.textContent=label;b.onclick=()=>{audio();fn()};return b}));$('msg').hidden=false;
 }
 function resume(){state='play';$('msg').hidden=true}
-function start(){reset();resume()}
+function start(){reset();resume();if(fuel<=0)outOfFuel()}
 function outOfBombs(note){
+  if(fuel<=0)return outOfFuel();
   state='over';
   menu((note?note+'\n':'انتهت القنابل!\n')+'الأهداف العسكرية المدمرة: '+kills,[['اشترِ قنبلة ('+BOMB_PRICE+' coin)',buy],['دور جديد',start]]);
 }
@@ -181,15 +371,26 @@ let steer=null;const keys={};
 function update(dt){
   clock+=dt;
   if(toast&&(toast.life-=dt)<=0)toast=null;
-  if(state==='pause'||state==='wait')return;
+  if(state==='pause'||state==='wait'||state==='nofuel'&&!falling&&overIn<=0)return;
   const turn=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0);
   if(turn)want=heading+turn*.6;
   const diff=wrap(want-heading,Math.PI*2);heading+=Math.sign(diff)*Math.min(Math.abs(diff),TURN*dt);
   if(state==='play'){cam.x=mod(cam.x+Math.cos(heading)*SPEED*dt,WW);cam.y=mod(cam.y+Math.sin(heading)*SPEED*dt,WH)}
   for(const o of cars)drive(o,dt);
   for(const o of tanks)drive(o,dt);
+  for(const s of ships){
+    s.x=mod(s.x+s.speed*dt,WW);
+    for(const f of s.fires||[])if(Math.random()<dt*8){particles(s.x+f.dx,s.y+f.dy,1,'smoke');particles(s.x+f.dx,s.y+f.dy,1,'fire')}
+  }
+  if(state==='play'){
+    const before=fuel;fuel=Math.max(0,fuel-dt);
+    if(before>60&&fuel<=60)say('⚠️ البنزين أوشك على النفاد');
+    if(fuelSaved-fuel>=1)saveFuel();
+    if(!fuel&&!falling){saveFuel();outOfFuel()}
+  }
   if(falling&&(falling.t+=dt/FALL)>=1){falling=null;impact()}
-  for(let i=respawn.length;i--;)if((respawn[i]-=dt)<=0){respawn.splice(i,1);newTank(true)}
+  for(let i=respawn.length;i--;){const r=respawn[i];if((r.t-=dt)<=0){respawn.splice(i,1);if(r.fleet)makeShips();else newTank(true,r.base)}}
+  wrecks=wrecks.filter(w=>w.sink===undefined||(w.sink-=dt)>0);
   for(const w of wrecks)if(w.smoke>0){w.smoke-=dt;if(Math.random()<dt*9){particles(w.x,w.y,1,'smoke');particles(w.x,w.y,1,'fire')}}
   for(const f of fx){f.life-=dt;f.x+=f.vx*dt;f.y+=f.vy*dt;f.vx*=1-dt*2.2;f.vy*=1-dt*2.2}
   fx=fx.filter(f=>f.life>0);
@@ -202,16 +403,41 @@ function update(dt){
 
 // ───── الرسم ─────
 const sx=x=>MX+wrap(x-cam.x,WW),sy=y=>MY+wrap(y-cam.y,WH);
+const darkCache={};
+function dark(n){
+  if(darkCache[n])return darkCache[n];
+  const c=document.createElement('canvas');c.width=img[n].width;c.height=img[n].height;const q=c.getContext('2d');
+  q.drawImage(img[n],0,0);q.globalCompositeOperation='source-atop';q.fillStyle='rgba(18,10,6,.74)';q.fillRect(0,0,c.width,c.height);
+  return darkCache[n]=c;
+}
 function sprite(o,wreck){
-  const x=sx(o.x),y=sy(o.y);if(x<-50||y<-50||x>VW+50||y>VH+50)return;
-  const im=img[o.img],w=im.width/2,h=im.height/2;
+  const x=sx(o.x),y=sy(o.y),im=img[o.img],w=im.width/2,h=im.height/2;
+  if(x<-w-40||y<-h-40||x>VW+w+40||y>VH+h+40)return;
   g.save();g.translate(x,y);
-  // الصور الأصلية رأسية: الدبابة ماسورتها لتحت، والعربيات مقدمتها لفوق
-  const down=o.img==='tank'?1:-1;
-  g.rotate(o.v?(o.dir===down?0:Math.PI):(o.dir===down?-Math.PI/2:Math.PI/2));
-  g.fillStyle='#0005';g.beginPath();g.roundRect(-w/2+4,-h/2+5,w,h*.8,5);g.fill();
-  if(wreck)g.filter='brightness(.28) sepia(.5)';
-  g.drawImage(im,-w/2,-h/2,w,h);g.restore();
+  // الصور الأصلية: الدبابة ماسورتها لتحت، والعربيات مقدمتها لفوق، والطيارات ثابتة
+  if(o.img==='tank')g.rotate(o.ang-Math.PI/2);else if(o.img.startsWith('car'))g.rotate(o.ang+Math.PI/2);
+  if(!o.img.startsWith('jet')){g.fillStyle='#0005';g.beginPath();g.roundRect(-w/2+4,-h/2+5,w,h*.8,5);g.fill()}
+  g.drawImage(wreck?dark(o.img):im,-w/2,-h/2,w,h);g.restore();
+}
+// السفن: أثر المية ورا، والغارقة بتختفي بالتدريج
+function ship(s,wreck){
+  const x=sx(s.x),y=sy(s.y),im=img[s.img],w=im.width/2,h=im.height/2;
+  if(x<-w-160||x>VW+w+160||y<-h-60||y>VH+h+60)return;
+  g.save();g.translate(x,y);
+  if(wreck){g.globalAlpha=Math.min(1,s.sink/3);g.rotate((6-s.sink)*.025)}
+  else{
+    // أثر المية: خطين بيتفتحوا ورا السفينة وزبد في النص
+    for(let i=0;i<30;i++){
+      const k=(clock*.5+i/30)%1,px=-w*.45-k*(w*.55+60),spread=h*.14+k*h*.4,j=Math.sin(i*12.9)*4;
+      g.fillStyle=`rgba(232,248,252,${.3*(1-k)})`;
+      for(const d of[-1,1]){g.beginPath();g.ellipse(px+j,d*spread+j,7+k*9,1.5+k*2,d*.2,0,7);g.fill()}
+      g.beginPath();g.arc(px-j,j*h*.02,(2+h*.07)*(1-k*.6),0,7);g.fill();
+    }
+    g.strokeStyle='#e8f6f877';g.lineWidth=2;g.beginPath();
+    for(const d of[-1,1]){g.moveTo(w*.5,0);g.quadraticCurveTo(w*.22,d*h*.62,-w*.3,d*h*.55)}
+    g.stroke();
+  }
+  g.drawImage(wreck?dark(s.img):im,-w/2,-h/2,w,h);g.restore();
 }
 function box(x,y,w,h,r,fill,stroke,lw=2){g.beginPath();g.roundRect(x,y,w,h,r);if(fill){g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=lw;g.stroke()}}
 function text(s,x,y,size,color,align='center'){g.font=`900 ${size}px system-ui,Arial`;g.textAlign=align;g.fillStyle=color;g.fillText(s,x,y)}
@@ -237,7 +463,7 @@ function planeShadow(){
 }
 function radar(){
   // سهم يدل على أقرب دبابة خارج الشاشة
-  let best=null,bd=1e9;for(const t of tanks){const d=dist(t.x,t.y,cam.x,cam.y);if(d<bd){bd=d;best=t}}
+  let best=null,bd=1e9;for(const t of[...tanks,...ships,...jets]){const d=dist(t.x,t.y,cam.x,cam.y);if(d<bd){bd=d;best=t}}
   if(!best)return;const dx=wrap(best.x-cam.x,WW),dy=wrap(best.y-cam.y,WH);
   if(Math.abs(dx)<MX&&Math.abs(dy)<MY)return;
   const k=Math.min(560/Math.abs(dx||1),270/Math.abs(dy||1));
@@ -245,7 +471,23 @@ function radar(){
   g.beginPath();g.arc(0,0,22,0,7);g.fillStyle='#b3261ecc';g.fill();g.rotate(Math.atan2(dy,dx));
   g.fillStyle='#fff';g.beginPath();g.moveTo(14,0);g.lineTo(-7,-10);g.lineTo(-7,10);g.fill();g.restore();
 }
+function minimap(){
+  const X=1128,Y=752-mini.height,s=200/WW;
+  box(X-4,Y-4,208,mini.height+8,8,'#1d2c35','#8fa3ad');g.drawImage(mini,X,Y);
+  g.fillStyle='#ff3b2f';for(const t of[...tanks,...ships,...jets]){g.beginPath();g.arc(X+t.x*s,Y+t.y*s,t.img==='carrier'?5:2.6,0,7);g.fill()}
+  g.save();g.translate(X+cam.x*s,Y+cam.y*s);g.rotate(heading);g.fillStyle='#fff';g.strokeStyle='#000';g.lineWidth=1.5;g.beginPath();g.moveTo(9,0);g.lineTo(-6,-6);g.lineTo(-3,0);g.lineTo(-6,6);g.closePath();g.fill();g.stroke();g.restore();
+}
+function gauge(){
+  const low=fuel<=60,blink=low&&clock%.6<.3;
+  box(522,82,300,36,10,'#22333fe6',blink?'#ff4b3e':'#7d8f99',3);
+  text('⛽',545,108,21,'#fff');
+  box(564,93,150,14,6,'#14222b');if(fuel)box(564,93,Math.max(8,150*fuel/FUEL),14,6,low?'#e3261c':fuel<150?'#ffa31a':'#3ecf6a');
+  g.direction='ltr';text(Math.floor(fuel/60)+':'+String(Math.floor(fuel%60)).padStart(2,'0'),744,107,18,'#fff');g.direction='rtl';
+  box(772,86,44,28,7,'#e8862a');text('+',794,108,26,'#fff');
+  if(low)outlined('تموين '+FUEL_PRICE+' coin',672,140,18,'#ffd84a');
+}
 function hud(){
+  minimap();gauge();
   g.direction='rtl';
   g.drawImage(img.btn_home,23,24,78,77);
   box(23,112,78,40,10,'#1d2c35e6','#8fa3ad');text(sound?'🔊':'🔇',62,140,22,'#fff');
@@ -270,9 +512,13 @@ function hud(){
 function draw(){
   g.save();
   if(shake)g.translate(rand(-1,1)*shake*16,rand(-1,1)*shake*16);
-  const x0=-mod(cam.x-MX,WW),y0=-mod(cam.y-MY,WH);
-  for(let x=x0-WW;x<VW+20;x+=WW)for(let y=y0-WH;y<VH+20;y+=WH)if(x+WW>-20&&y+WH>-20)g.drawImage(ground,x,y);
-  for(const w of wrecks)sprite(w,true);
+  const left=cam.x-MX,top=cam.y-MY;
+  for(const k of chunks)for(const ox of[-WW,0,WW])for(const oy of[-WH,0,WH]){
+    const x=k.x+ox-left,y=k.y+oy-top;if(x<VW+20&&y<VH+20&&x+k.c.width>-20&&y+k.c.height>-20)g.drawImage(k.c,x,y);
+  }
+  for(const s of ships)ship(s);
+  for(const w of wrecks)w.sink===undefined?sprite(w,true):ship(w,true);
+  for(const j of jets)sprite(j);
   for(const o of cars)sprite(o);
   for(const o of tanks)sprite(o);
   for(const f of fx){
@@ -280,6 +526,7 @@ function draw(){
     g.save();
     if(f.kind==='smoke'){g.globalAlpha=k*.55;g.fillStyle='#2a2725';g.beginPath();g.arc(x,y,f.size*(2-k),0,7);g.fill()}
     else if(f.kind==='fire'){g.globalCompositeOperation='lighter';g.globalAlpha=k;g.fillStyle=k>.65?'#ffe58a':k>.35?'#ff8a1e':'#c9280e';g.beginPath();g.arc(x,y,f.size*(.35+k*.75),0,7);g.fill()}
+    else if(f.kind==='splash'){g.globalAlpha=k*.85;g.fillStyle='#e6f7fb';g.beginPath();g.arc(x,y,f.size*.3*(1.6-k),0,7);g.fill()}
     else if(f.kind==='debris'){g.globalAlpha=k;g.fillStyle='#1c1612';g.fillRect(x,y,f.size,f.size)}
     else if(f.kind==='ring'){g.globalAlpha=k;g.strokeStyle='#fff3cf';g.lineWidth=8*k;g.beginPath();g.arc(x,y,20+(1-k)*140,0,7);g.stroke()}
     else{g.globalCompositeOperation='lighter';g.globalAlpha=k;const q=g.createRadialGradient(x,y,0,x,y,150);q.addColorStop(0,'#fff');q.addColorStop(.4,'#ffb52e');q.addColorStop(1,'#ff5a0000');g.fillStyle=q;g.fillRect(x-150,y-150,300,300)}
@@ -306,7 +553,8 @@ cv.onpointerdown=e=>{
   if(p.x<110&&p.y<105)return goHome();
   if(p.x<110&&p.y<158){sound=!sound;return}
   if(p.x>1180&&p.y<132)return buy();
-  if((p.x>990&&p.y<100)||(p.x>460&&p.x<884&&p.y>690))return;
+  if(p.x>505&&p.x<840&&p.y>78&&p.y<122)return askFuel();
+  if((p.x>1124&&p.y>556)||(p.x>990&&p.y<100)||(p.x>460&&p.x<884&&p.y>690))return;
   steer=e.pointerId;cv.setPointerCapture(e.pointerId);aim(p);
 };
 cv.onpointermove=e=>{if(e.pointerId===steer&&state==='play')aim(pos(e))};
@@ -321,9 +569,10 @@ addEventListener('blur',()=>{for(const k in keys)delete keys[k]});
 let last=0;function loop(now){const dt=Math.min(.04,(now-(last||now))/1000);last=now;update(dt);draw();requestAnimationFrame(loop)}
 (async()=>{
   $('txt').style.whiteSpace='pre-line';
-  await Week.enter({key:'mon',day:'Monday',dayName:'الإثنين'});
+  // لو الخزان فاضي لا نخصم رسوم دخول: اللاعب أصلاً محتاج يموّن
+  await Week.enter({key:'mon',day:'Monday',dayName:'الإثنين',free:id=>readFuel(id)<=0});
   try{
-    high=Week.best;await load;reset();requestAnimationFrame(loop);
-    menu('دمّر الدبابات وابتعد عن البيوت السلمية!\nالمس الشاشة أو اسحب لتغيير اتجاه الطيارة، واضغط DROP BOMB لما الدبابة تكون داخل الدايرة الحمراء\nدبابة = +'+TANK_REWARD+' coin  •  بيت = -'+HOUSE_FINE+' coin',[['ابدأ',resume]]);
+    high=Week.best;fuel=fuelSaved=readFuel(userId());await load;reset();requestAnimationFrame(loop);
+    menu('دمّر الأهداف العسكرية وابتعد عن البيوت السلمية!\nالمس الشاشة أو اسحب لتغيير اتجاه الطيارة، واضغط DROP BOMB لما الدبابة تكون داخل الدايرة الحمراء\nالدبابات والطيارات والسفن أهداف عسكرية، وحاملة الطائرات محتاجة '+CARRIER_HP+' قنابل\nهدف = +'+TANK_REWARD+' coin  •  بيت = -'+HOUSE_FINE+' coin  •  البنزين 5 دقائق',[['ابدأ',()=>{resume();if(fuel<=0)outOfFuel()}]]);
   }catch(e){console.error(e);menu('تعذّر تشغيل اللعبة. أعد تحميل الصفحة',[])}
 })();
