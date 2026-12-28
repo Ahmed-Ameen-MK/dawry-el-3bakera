@@ -1,1 +1,213 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="robots" content="noindex">
+<title>دوري العباقرة</title>
+<link rel="icon" type="image/png" href="../icon.png">
+<script src="../js/guard.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="../css/week-games.css">
+<link rel="stylesheet" href="events.css">
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+</head>
+<body>
 
+<!-- 1) أيقونة التطبيق -->
+<section class="screen boot on" id="s-splash">
+  <img class="splash-icon" src="../icon.png" alt="دوري العباقرة">
+</section>
+
+<!-- 2) شاشة سوداء + دائرة التحميل + الشعارات -->
+<section class="screen boot" id="s-intro">
+  <div class="brand-logo" id="logo-ameen" dir="ltr">
+    <svg viewBox="0 0 120 120" aria-hidden="true">
+      <circle cx="60" cy="60" r="54" fill="none" stroke="#fff" stroke-width="3"/>
+      <path d="M24 84 46 34l14 32 14-32 22 50M34 68h24M62 68h24" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </svg>
+    <div><small>By</small><b>Ahmed Ameen</b></div>
+  </div>
+  <div class="brand-logo egy" id="logo-egytech" dir="ltr">
+    <svg viewBox="0 0 120 132" aria-hidden="true">
+      <defs><clipPath id="hex"><path d="M60 4 114 35v62L60 128 6 97V35z"/></clipPath></defs>
+      <g clip-path="url(#hex)"><rect width="120" height="46" fill="#d60b1f"/><rect y="46" width="120" height="40" fill="#fff"/><rect y="86" width="120" height="46" fill="#050505"/></g>
+      <path d="M60 4 114 35v62L60 128 6 97V35z" fill="none" stroke="#fff" stroke-width="4"/>
+      <path d="M68 47 44 70h15l-7 19 25-25H62z" fill="#ffc61a" stroke="#050505" stroke-width="3" stroke-linejoin="round"/>
+    </svg>
+    <div class="word"><i>egy</i><b>Tech</b></div>
+  </div>
+  <div class="spinner" aria-label="جاري التحميل"></div>
+</section>
+
+<!-- 3) تسجيل الدخول -->
+<section class="screen" id="s-login">
+  <div class="login-hero">
+    <img src="../icon.png" alt="">
+    <h1>دوري العباقرة</h1>
+    <p>تحدَّ العالم بمعرفتك</p>
+  </div>
+  <div class="login-panel">
+    <div id="login-methods">
+      <h2>سجّل الدخول لتبدأ</h2>
+      <button class="lbtn google" onclick="doOAuthLogin('google')"><i class="fa-brands fa-google"></i><span>المتابعة عبر Google</span></button>
+      <button class="lbtn github" onclick="doOAuthLogin('github')"><i class="fa-brands fa-github"></i><span>المتابعة عبر GitHub</span></button>
+      <button class="lbtn discord" onclick="doOAuthLogin('discord')"><i class="fa-brands fa-discord"></i><span>المتابعة عبر Discord</span></button>
+      <button class="lbtn mail" onclick="showEmail(true)"><i class="fa-solid fa-envelope"></i><span>البريد الإلكتروني</span></button>
+      <a class="privacy" href="#" onclick="openPage('../privacy-policy.html','سياسة الخصوصية');return false">سياسة الخصوصية</a>
+    </div>
+    <div id="login-email" hidden>
+      <h2>الدخول برمز التحقق</h2>
+      <div id="otp-step-email">
+        <input type="email" id="otp-email" placeholder="example@email.com" autocomplete="email" dir="ltr">
+        <div class="cf-turnstile" id="turnstile-otp" data-sitekey="0x4AAAAAADK6Tr3X-qqQ8q3B" data-theme="dark" data-language="ar" data-size="flexible"></div>
+        <button class="lbtn gold" id="otp-send-btn" onclick="sendEmailOtp()"><span>إرسال رمز التحقق</span></button>
+      </div>
+      <div id="otp-step-code" style="display:none">
+        <p>الرمز أُرسل إلى <b id="otp-sent-to" dir="ltr"></b></p>
+        <input type="text" id="otp-code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" dir="ltr">
+        <button class="lbtn gold" id="otp-verify-btn" onclick="verifyEmailOtp()"><span>تأكيد الرمز</span></button>
+        <button class="lbtn ghost" onclick="showOtpStep('email')"><span>تغيير البريد</span></button>
+      </div>
+      <button class="lbtn ghost" onclick="showEmail(false)"><i class="fa-solid fa-arrow-right"></i><span>رجوع</span></button>
+    </div>
+    <div id="auth-msg" role="status"></div>
+  </div>
+</section>
+
+<!-- 4) تحميل ملفات اللعبة -->
+<section class="screen" id="s-assets">
+  <img src="../icon.png" alt="">
+  <div class="dl-box">
+    <div class="dl-row"><span id="dl-text">جاري فحص الملفات…</span><b id="dl-pct">0%</b></div>
+    <div class="dl-bar"><i id="dl-fill"></i></div>
+    <small id="dl-note">تُحمَّل مرة واحدة فقط على جهازك</small>
+    <button class="lbtn ghost" id="dl-skip" hidden><span>متابعة بدون انتظار</span></button>
+  </div>
+</section>
+
+<!-- 5) الرئيسية -->
+<section class="screen" id="s-home">
+  <header class="hud">
+    <button class="profile" onclick="openPage('../myaccount.html','حسابي')">
+      <span class="avatar" id="h-avatar">؟</span><span class="pname" id="h-name">لاعب</span>
+    </button>
+    <span class="grow"></span>
+    <button class="ibtn" onclick="openSheet('settings')" aria-label="الإعدادات"><i class="fa-solid fa-gear"></i></button>
+    <button class="ibtn" id="nav-msg-btn" onclick="openMessages()" aria-label="الرسائل"><i class="fa-solid fa-envelope"></i><span class="dot" id="nav-msg-dot"></span></button>
+    <div class="chip" title="نقاط الصدارة"><i class="fa-solid fa-ranking-star"></i><b id="h-points">0</b></div>
+    <div class="chip" title="الكوينز"><img src="../coin.png" alt="" onerror="this.outerHTML='🪙'"><b id="h-coins">0</b></div>
+    <button class="chip" title="ترتيبك" onclick="openPage('../leaderboard.html','المتصدرون')"><i class="fa-solid fa-trophy"></i><b id="h-rank">#-</b></button>
+  </header>
+
+  <div class="tabs">
+    <div class="tab on" id="t-home">
+      <button class="tile play" onclick="startSearch()">
+        <i class="fa-solid fa-bolt art"></i>
+        <strong>المباريات</strong><small>تحدَّ لاعبين حقيقيين</small>
+        <em><span id="online-count">0</span> متصل الآن</em>
+      </button>
+      <button class="tile chess" onclick="openPage('../chess/chess.html','الشطرنج')"><video data-src="../backgrounds/chess.mp4" muted loop playsinline></video><i class="fa-solid fa-chess-knight art"></i><strong>الشطرنج</strong><small>أونلاين</small></button>
+      <button class="tile xo" onclick="openPage('../xo.html','XO')"><video data-src="../backgrounds/xo.mp4" muted loop playsinline></video><i class="fa-solid fa-hashtag art"></i><strong>إكس أوو</strong><small>متعدد اللاعبين</small></button>
+      <button class="tile sudoku" onclick="openPage('../sudoku.html','السودوكو')"><video data-src="../backgrounds/soduko.mp4" muted loop playsinline></video><i class="fa-solid fa-table-cells art"></i><strong>السودوكو</strong><small>بدون إنترنت</small></button>
+      <button class="tile kanji" onclick="openPage('../kanji-memory.html','ذاكرة الكانجي')"><video data-src="../backgrounds/kanji.mp4" muted loop playsinline></video><i class="fa-solid fa-brain art"></i><strong>ذاكرة الكانجي</strong><small>تحدّ الذاكرة</small></button>
+    </div>
+
+    <div class="tab" id="t-event">
+      <section class="week-games" id="week-games">
+        <h2><i class="fa-solid fa-dice"></i> ألعاب المهارة اليومية</h2>
+        <div class="wg-card" id="wg-card">
+          <canvas class="wg-sim" id="wg-sim" aria-hidden="true"></canvas>
+          <div class="wg-timer" role="timer"><span id="wg-timer-label"></span><div class="wg-clock" id="wg-timer"></div></div>
+          <button type="button" class="wg-arrow wg-left" id="wg-left" aria-label="اليوم التالي">&#x3C;</button>
+          <button type="button" class="wg-arrow wg-right" id="wg-right" aria-label="اليوم السابق">&#x3E;</button>
+          <div class="wg-info">
+            <h3 id="wg-title"></h3><p id="wg-sub"></p>
+            <button type="button" class="wg-play" id="wg-play"></button>
+            <p class="wg-msg" id="wg-msg" role="status"></p>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="tab" id="t-store"><iframe data-src="../store.html" title="المتجر"></iframe></div>
+    <div class="tab" id="t-checkin"><iframe data-src="../calendar.html" title="التسجيل اليومي"></iframe></div>
+  </div>
+
+  <nav class="bottombar">
+    <button class="on" data-tab="home"><i class="fa-solid fa-house"></i><span>الرئيسية</span></button>
+    <button data-tab="event"><i class="fa-solid fa-fire"></i><span>الحدث</span></button>
+    <button data-tab="store"><i class="fa-solid fa-store"></i><span>المتجر</span></button>
+    <button data-tab="checkin"><i class="fa-solid fa-calendar-check"></i><span>التسجيل</span></button>
+  </nav>
+</section>
+
+<!-- البحث عن خصم -->
+<div class="modal" id="m-search">
+  <div class="box center">
+    <div class="spinner static"></div>
+    <h3>جاري البحث عن خصم…</h3>
+    <p><b id="search-left">60</b> ثانية متبقية</p>
+    <div class="row">
+      <button class="lbtn ghost" onclick="cancelSearch()"><span>إيقاف البحث</span></button>
+      <button class="lbtn gold" id="offline-btn" onclick="startOfflineMatch()" hidden><span>العب منفرداً</span></button>
+    </div>
+  </div>
+</div>
+
+<!-- الإعدادات -->
+<div class="modal" id="m-settings">
+  <div class="box">
+    <div class="box-head"><h3>الإعدادات</h3><button class="ibtn" onclick="closeSheets()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="set-grid">
+      <button onclick="openPage('../myaccount.html','حسابي')"><i class="fa-solid fa-user"></i>حسابي</button>
+      <button onclick="openPage('../privacy-policy.html','سياسة الخصوصية')"><i class="fa-solid fa-shield-halved"></i>سياسة الخصوصية</button>
+      <button onclick="openPage('../aboutus.html','من نحن')"><i class="fa-solid fa-circle-info"></i>من نحن</button>
+      <button onclick="redownload()"><i class="fa-solid fa-rotate"></i>إعادة تحميل الملفات</button>
+      <button onclick="requestDelete()"><i class="fa-solid fa-user-xmark"></i>طلب حذف الحساب</button>
+      <button class="danger" onclick="doLogout()"><i class="fa-solid fa-right-from-bracket"></i>تسجيل الخروج</button>
+    </div>
+  </div>
+</div>
+
+<!-- الرسائل -->
+<div class="modal" id="msg-panel">
+  <div class="box">
+    <div class="box-head"><h3>الرسائل</h3><button class="ibtn" onclick="closeSheets()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
+    <div id="my-replies-list"></div>
+  </div>
+</div>
+
+<!-- صفحات الويب (الألعاب وغيرها) -->
+<div id="webview" hidden>
+  <div class="rail">
+    <button class="ibtn" onclick="closePage(true)" aria-label="رجوع"><i class="fa-solid fa-arrow-right"></i></button>
+    <span id="web-title"></span>
+  </div>
+  <div id="web-holder"></div>
+</div>
+
+<div id="toast" role="status"></div>
+
+<div id="rotate">
+  <i class="fa-solid fa-mobile-screen-button"></i>
+  <b>لف هاتفك أفقياً</b>
+  <span>التطبيق يعمل بالعرض فقط</span>
+</div>
+
+<script src="../js/core.js"></script>
+<script src="../js/auth.js"></script>
+<script src="../js/match-api.js"></script>
+<script src="../js/index-boot.js"></script>
+<script src="../js/questions.js" defer></script>
+<script src="../week/device.js"></script>
+<script src="../week/suterday/playing-simulation.js"></script>
+<script src="../week/sunday/playing-simulation.js"></script>
+<script src="../js/week-games.js"></script>
+<script src="loader.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

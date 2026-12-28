@@ -1,0 +1,4 @@
+/* ضبط قسم ألعاب الأيام ليملأ تبويب «الحدث» في الوضع الأفقي (يُحمَّل بعد css/week-games.css) */
+#t-event .week-games{height:100%;max-width:none;margin:0;padding:.3rem .7rem .7rem;display:flex;flex-direction:column}
+#t-event .week-games h2{font-size:1.1rem;margin:0 0 .4rem;color:#fff}
+#t-event .wg-card{flex:1;min-height:0;height:auto;aspect-ratio:auto;margin:0}

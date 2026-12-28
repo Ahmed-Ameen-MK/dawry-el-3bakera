@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>حمّل تطبيق دوري العباقرة</title>
+<meta name="description" content="تطبيق دوري العباقرة للأندرويد: مباريات أسئلة مباشرة وشطرنج وإكس أوو وسودوكو.">
+<link rel="icon" type="image/png" href="../icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Cairo,system-ui,sans-serif;background:radial-gradient(circle at 50% 0,#1b2a63,#070b1c 65%);color:#fff;min-height:100vh;display:grid;place-items:center;padding:24px;text-align:center}
+main{max-width:460px;width:100%}
+img{width:170px;max-width:60%}
+h1{color:#ffc61a;font-size:30px;font-weight:900}
+p{color:#9aa6c9;margin-bottom:20px}
+a{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:12px;padding:13px;border-radius:12px;font-weight:700;text-decoration:none;color:#fff;background:#111a38;border:1px solid rgba(255,255,255,.15)}
+a.main{background:linear-gradient(#ffd850,#f4a900);color:#1a1200;border:0}
+a[aria-disabled="true"]{opacity:.5;pointer-events:none}
+.back{background:none;border:0;color:#9aa6c9}
+</style>
+</head>
+<body>
+<main>
+  <img src="../icon.png" alt="">
+  <h1>دوري العباقرة</h1>
+  <p>تطبيق الأندرويد — العب بالعرض واستمتع بتجربة ألعاب كاملة</p>
+  <a data-store="play"><i class="fa-brands fa-google-play"></i> <span>Google Play</span></a>
+  <a data-store="oppo"><i class="fa-solid fa-bag-shopping"></i> <span>OPPO App Market</span></a>
+  <a data-store="apk" download="dawry-el-3bakera.apk"><i class="fa-brands fa-android"></i> <span>تحميل APK مباشر</span></a>
+  <p style="margin:8px 0 0;font-size:13px">بعد التحميل افتح الملف واسمح بالتثبيت من هذا المصدر</p>
+  <a class="main" href="main.html"><i class="fa-solid fa-gamepad"></i> <span>جرّب نسخة التطبيق الآن</span></a>
+  <a class="back" href="../"><i class="fa-solid fa-arrow-right"></i> <span>الرجوع للموقع</span></a>
+</main>
+<script>
+// ضع الروابط هنا بعد النشر — الزر الفارغ يظهر «قريباً»
+const LINKS = { play: '', oppo: '', apk: '/app/dawry-el-3bakera.apk' };
+document.querySelectorAll('[data-store]').forEach(a => {
+  const url = LINKS[a.dataset.store];
+  if (url) a.href = url;
+  else { a.setAttribute('aria-disabled', 'true'); a.querySelector('span').textContent += ' — قريباً'; }
+});
+</script>
+</body>
+</html>
