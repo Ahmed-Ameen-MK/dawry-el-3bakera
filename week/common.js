@@ -99,9 +99,27 @@
     claiming = false; paint();
   }
 
+  // خصم كوينز أثناء اللعب: من رصيد الجلسة أولاً ثم من رصيد الحساب. يرجّع المبلغ المخصوم فعلاً
+  // partial = true: يخصم الموجود حتى لو أقل من المطلوب (الغرامات)، وإلا المبلغ كامل أو لا شيء (الشراء)
+  async function spend(n, partial) {
+    const fromPending = Math.min(pending, n), rest = n - fromPending;
+    if (!rest) { pending -= n; paint(); return n; }
+    pending -= fromPending; paint(); // نحجزه حتى لا يتضاف للرصيد أثناء الخصم
+    let taken = 0;
+    try {
+      let want = rest;
+      if (partial) { const [u] = await api(mine() + '&select=coin'); want = Math.min(rest, (u && u.coin) || 0); }
+      const left = want ? await changeCoins(-want) : null;
+      if (left !== null) { taken = want; $('balance').textContent = left; }
+    } catch (e) { $('claim-note').textContent = 'تعذّر الخصم، تأكد من الاتصال'; }
+    if (!partial && taken < rest) { pending += fromPending; paint(); return 0; }
+    return fromPending + taken;
+  }
+
   window.Week = {
     get best() { return best; },
     earn(n) { pending += n; $('claim-note').textContent = ''; paint(); },
+    spend,
     score(n) { if (n <= best) return; best = n; if (!saveTimer) saveTimer = setTimeout(saveBest, 800); },
     // يرجع وعداً لا يتحقق إلا بعد الدخول الفعلي للعبة
     enter({ key, day, dayName }) {
