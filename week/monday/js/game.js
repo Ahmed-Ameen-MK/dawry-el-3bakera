@@ -9,7 +9,7 @@ const FUEL=300,FUEL_PRICE=500,CARRIER_HP=3;
 
 // ───── المدينة ─────
 // w عرض المربع، b مستطيلات البيوت جواه [x,y,w,h]
-const TILES={"a":{"w":284,"b":[[203,15,63,120]]},"b":{"w":284,"b":[[184,15,84,122]]},"c":{"w":284,"b":[[17,59,66,77],[106,28,132,107]]},"d":{"w":284,"b":[[17,14,85,57],[17,80,67,56],[144,22,70,49],[228,21,33,55],[208,90,53,35]]},"h":{"w":284,"b":[]},"i":{"w":284,"b":[[198,16,68,87]]},"l":{"w":284,"b":[[22,20,73,51],[211,34,53,67]]},"e":{"w":150,"b":[[57,16,76,119]]},"f":{"w":150,"b":[[63,15,70,54],[63,89,70,47]]},"g":{"w":150,"b":[[16,16,61,51],[16,79,45,56]]},"j":{"w":150,"b":[[16,15,76,51],[16,85,68,52]]}};
+const TILES={"a":{"w":284,"b":[[203,15,63,120]]},"b":{"w":284,"b":[[184,15,84,122]]},"c":{"w":284,"b":[[17,59,66,77],[106,28,132,107]]},"d":{"w":284,"b":[[17,14,85,57],[17,80,67,56],[144,22,70,49],[228,21,33,55],[208,90,53,35]]},"h":{"w":284,"b":[[14,0,89,28],[166,0,101,141]]},"i":{"w":284,"b":[[198,16,68,87]]},"l":{"w":284,"b":[[22,20,73,51],[211,34,53,67],[29,84,47,68],[170,122,89,30]]},"e":{"w":150,"b":[[16,22,33,41],[16,84,43,50],[57,16,76,119]]},"f":{"w":150,"b":[[16,17,37,45],[63,15,70,54],[16,86,41,50],[63,89,70,47]]},"g":{"w":150,"b":[[16,16,61,51],[89,16,44,49],[16,79,45,56],[86,82,47,53]]},"j":{"w":150,"b":[[16,15,76,51],[99,16,34,48],[16,85,68,52],[92,87,41,50]]}};
 const SW=1388,SH=800,RD=44,TH=156,COLS=[288,152,288,152,288];
 // من فوق لتحت: القرية، البحر، المدينة. SEA = أول البحر، LAND = أول المدينة
 const SEA=SH*2+RD,LAND=SEA+1600,WW=SW*3,WH=LAND+SH*3+RD;
@@ -17,7 +17,7 @@ const ROWS_Y=[0,1,2,3].map(r=>LAND+22+r*SH),V_ROWS=[22,SH+22,SH*2+22],COLS_X=[0,
 // مكان القاعدة ووسط البلد [عمود، صف]
 const SPECIAL={'1,0':'base','2,1':'center'};
 // بيوت وسط البلد بإحداثيات الصورة × 1.5 — [x0,y0,x1,y1]
-const CENTER_HOUSES=[[565,0,665,55],[275,135,405,235],[410,155,480,225],[760,40,850,120],[850,0,945,65],[1160,15,1230,90],[1130,100,1225,210],[515,280,575,345],[290,345,355,450],[1640,345,1730,510],[285,620,400,725],[1545,620,1625,685],[1590,620,1730,720],[1640,740,1730,810],[865,910,940,1000],[1065,895,1170,1015],[1300,925,1430,1030],[1655,930,1730,1050]];
+const CENTER_HOUSES=[[565,0,665,55],[275,135,405,235],[410,155,480,225],[760,40,850,120],[850,0,945,65],[1160,15,1230,90],[1130,100,1225,210],[515,280,575,345],[290,345,355,450],[1640,345,1730,510],[285,620,400,725],[1545,620,1625,685],[1590,620,1730,720],[1640,740,1730,810],[865,910,940,1000],[1065,895,1170,1015],[1300,925,1430,1030],[1655,930,1730,1050],[40,75,159,178],[1590,74,1704,182],[1868,75,1986,178],[1870,962,1984,1070],[39,957,158,1060]];
 // مباني القاعدة (أهداف غير مدنية: تتخرم وتولع من غير غرامة)
 const BASE_BUILDINGS=[[230,50,346,140],[387,50,502,140],[560,72,628,145],[715,105,805,215],[758,18,812,75],[10,225,105,290],[1093,228,1152,330],[725,640,832,745],[560,590,625,756],[862,635,960,745]];
 // بيوت القرية بإحداثيات الصورة
@@ -25,8 +25,35 @@ const VILLAGE_HOUSES=[[357,205,445,240],[380,280,445,335],[485,270,550,345],[555
 // طيارات القاعدة: مركز الطيارة في الصورة ونوع الرسمة
 const JETS=[[362,202,0],[446,201,1],[258,623,2],[329,621,2],[399,621,2],[469,621,2]];
 const img={};
-const load=Promise.all([...Object.keys(TILES).map(n=>'tile_'+n+'.webp'),...['carrier','ship_big','ship_big2','ship_mid','ship_small','boom','bus_red','bus_blue','bus_yellow','jet0','jet1','jet2','island1','island2','tank','bomb','btn_home','btn_drop','btn_plus','car_orange','car_white','car_red','car_blue','car_green','car_yellow'].map(n=>n+'.png')]
-  .concat(['base.jpg','center.jpg','village.jpg']).map(f=>new Promise((ok,no)=>{const i=new Image();i.onload=ok;i.onerror=no;i.src='assets/'+f;img[f.split('.')[0]]=i})));
+const FILES=[...Object.keys(TILES).map(n=>'tile_'+n+'.webp'),...['carrier','ship_big','ship_big2','ship_mid','ship_small','boom','bus_red','bus_blue','bus_yellow','jet0','jet1','jet2','island1','island2','tank','bomb','btn_home','btn_drop','btn_plus','car_orange','car_white','car_red','car_blue','car_green','car_yellow'].map(n=>n+'.png'),'base.jpg','center.jpg','village.jpg'];
+// الملفات بتتخزن على الجهاز أول مرة. بعد كده بنقرا manifest.json بس، وننزّل اللي بصمته اتغيرت
+async function loadAssets(progress){
+  let ver={},store=null;
+  try{const r=await fetch('assets/manifest.json',{cache:'no-store'});if(!r.ok)throw 0;ver=await r.json();localStorage.setItem('week_mon_manifest',JSON.stringify(ver))}
+  catch{try{ver=JSON.parse(localStorage.getItem('week_mon_manifest'))||{}}catch{}}
+  try{store=await caches.open('week-mon')}catch{}
+  const url=f=>new URL('assets/'+f+(ver[f]?'?v='+ver[f]:''),location.href).href;
+  const missing=new Set();
+  if(store)for(const f of FILES)if(!await store.match(url(f)))missing.add(f);
+  const label=!store||missing.size===FILES.length?'جاري تحميل ملفات اللعبة…':missing.size?'جاري تنزيل التحديثات ('+missing.size+')…':'مفيش تحديثات — جاري فتح اللعبة…';
+  let done=0,next=0;progress(label,0);
+  async function one(f){
+    let src=url(f),blob=null;
+    if(store){
+      let r=await store.match(src);
+      if(!r){r=await fetch(src);if(!r.ok)throw new Error(f);try{await store.put(src,r.clone())}catch{}}
+      blob=URL.createObjectURL(await r.blob());
+    }
+    const i=new Image();
+    await new Promise((ok,no)=>{i.onload=ok;i.onerror=no;i.src=blob||src});
+    try{await i.decode()}catch{}
+    img[f.split('.')[0]]=i;progress(label,++done/FILES.length);
+  }
+  await Promise.all(Array.from({length:4},async()=>{while(next<FILES.length)await one(FILES[next++])}));
+  if(store)try{const keep=new Set(FILES.map(url));for(const k of await store.keys())if(!keep.has(k.url))await store.delete(k)}catch{}
+}
+// نسيب المتصفح يرسم شريط التحميل بين كل خطوة والتانية علشان الجهاز ما يهنقش
+const breathe=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)));
 const CARNAMES=['orange','white','red','blue','green','yellow'];
 
 const rand=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.random()*a.length|0];
@@ -106,15 +133,17 @@ function drawVillage(){
     for(const[a,b,cc,d]of VILLAGE_HOUSES)houses.push({x:X+(flip?1344-cc:a),y:Y+b,w:cc-a,h:d-b});
   }
 }
-function buildCity(){
+async function buildCity(progress){
+  let step=0;const tick=async()=>{progress(++step/13);await breathe()};
   houses=[];blocks=[];
   for(const k of chunks){k.g.clearRect(0,0,k.c.width,k.c.height)}
   // البحر (بنص الدقة لتوفير الذاكرة) ثم الشوارع
   const layer=document.createElement('canvas');layer.width=WW/2;layer.height=Math.ceil(WH/2);const q=layer.getContext('2d');
   q.scale(.5,.5);drawSea(q);
-  for(const k of chunks)k.g.drawImage(layer,k.x/2,k.y/2,k.c.width/2,k.c.height/2,0,0,k.c.width,k.c.height);
-  paint(0,LAND,WW,WH,drawRoads);
-  drawVillage();
+  for(const k of chunks)if(k.y<LAND+60&&k.y+k.c.height>SEA-60)k.g.drawImage(layer,k.x/2,k.y/2,k.c.width/2,k.c.height/2,0,0,k.c.width,k.c.height);
+  layer.width=layer.height=0;await tick();
+  paint(0,LAND,WW,WH,drawRoads);await tick();
+  drawVillage();await tick();
   for(let c=0;c<3;c++)for(let r=0;r<3;r++){
     const X=c*SW+RD,Y=LAND+r*SH+RD,kind=SPECIAL[c+','+r];
     if(kind){
@@ -126,8 +155,9 @@ function buildCity(){
       const grid=[];
       const tmp=document.createElement('canvas');tmp.width=1344;tmp.height=756;const t=tmp.getContext('2d');
       t.translate(-X,-Y);t.fillStyle='#535d61';t.fillRect(X,Y,1344,756);drawCity(t,X,Y,grid);
-      paint(X,Y,X+1344,Y+756,q=>q.drawImage(tmp,X,Y));
+      paint(X,Y,X+1344,Y+756,q=>q.drawImage(tmp,X,Y));tmp.width=tmp.height=0;
     }
+    await tick();
   }
   buildMini();
 }
@@ -285,8 +315,8 @@ function shipDist(s,x,y){
 
 // ───── الحالة ─────
 let fires=[],booms=[],fuel=FUEL,fuelSaved=0,refueling=false,cam,heading,want,bombs,kills,high=0,falling=null,state='wait',fx=[],floats=[],wrecks=[],respawn=[],shake=0,overIn=0,toast=null,buying=false,sound=true,clock=0,ac;
-function reset(){
-  buildCity();
+async function reset(progress){
+  await buildCity(progress);
   // البداية جنوب القاعدة الجوية والطيارة متجهة لأعلى
   cam={x:COLS_X[1]+22+671,y:ROWS_Y[1]+90};heading=want=-Math.PI/2;
   bombs=START_BOMBS;kills=0;falling=null;fx=[];floats=[];wrecks=[];respawn=[];tanks=[];shake=0;overIn=0;
@@ -446,11 +476,29 @@ async function buy(){
 const say=s=>toast={s,life:2.2};
 
 // ───── القوائم ─────
-function menu(title,buttons){
-  $('txt').textContent=title;$('btns').replaceChildren(...buttons.map(([label,fn])=>{const b=document.createElement('button');b.textContent=label;b.onclick=()=>{audio();fn()};return b}));$('msg').hidden=false;
+function menu(title,buttons,help=false){
+  $('txt').textContent=title;$('help').hidden=!help;$('bar').hidden=true;$('btns').replaceChildren(...buttons.map(([label,fn])=>{const b=document.createElement('button');b.textContent=label;b.onclick=()=>{audio();fn()};return b}));$('msg').hidden=false;
 }
 function resume(){state='play';$('msg').hidden=true}
-function start(){reset();resume();if(fuel<=0)outOfFuel()}
+function progress(label,k){
+  $('txt').textContent=label+'  '+Math.round(k*100)+'%';$('help').hidden=true;$('bar').hidden=false;$('bar').firstElementChild.style.width=k*100+'%';
+  $('btns').replaceChildren();$('msg').hidden=false;
+}
+let loaded=false,busy=true,looping=false;
+async function start(){
+  state='wait';busy=true;
+  try{
+    let from=0;
+    if(!loaded){await loadAssets((l,k)=>progress(l,k*.6));loaded=true;from=.6}
+    await reset(k=>progress('بنجهّز المدينة…',from+(1-from)*k*.9));
+    // أول رسم لقطع الأرض هنا، تحت شاشة التحميل، مش أثناء اللعب
+    for(let i=0;i<chunks.length;i++){g.drawImage(chunks[i].c,0,0,VW,VH);if(i%6===5)await breathe()}
+    progress('جاهز!',1);await breathe();
+    busy=false;draw();
+    if(!looping){looping=true;last=0;requestAnimationFrame(loop)}
+    resume();if(fuel<=0)outOfFuel();
+  }catch(e){console.error(e);menu('تعذّر تحميل اللعبة. تأكد من الإنترنت وحاول تاني',[['حاول تاني',start]])}
+}
 function outOfBombs(note){
   if(fuel<=0)return outOfFuel();
   state='over';
@@ -458,6 +506,21 @@ function outOfBombs(note){
 }
 function goHome(){
   state='pause';menu('الخروج للرئيسية؟ لا تنسَ الضغط على "أضف لرصيدي" أولاً',[['كمّل اللعب',resume],['خروج',()=>location.href='/']]);
+}
+
+// ───── السرعة ─────
+// SPEED هي السرعة القصوى، واللاعب يقدر يهدّي لحد 30% منها
+const MIN_THR=.3,THR_TOP=212,THR_BOT=410;
+let throttle=1,thrPointer=null;
+try{const v=+localStorage.getItem('week_mon_speed');if(v>=MIN_THR&&v<=1)throttle=v}catch{}
+function setThrottle(v){throttle=Math.max(MIN_THR,Math.min(1,v));try{localStorage.setItem('week_mon_speed',throttle)}catch{}}
+const slide=p=>setThrottle(MIN_THR+(1-MIN_THR)*(THR_BOT-p.y)/(THR_BOT-THR_TOP));
+function speedBar(){
+  const y=THR_BOT-(throttle-MIN_THR)/(1-MIN_THR)*(THR_BOT-THR_TOP);
+  box(23,160,78,292,12,'#1d2c35e6','#8fa3ad');text('السرعة',62,186,17,'#fff');
+  box(56,THR_TOP,12,THR_BOT-THR_TOP,6,'#14222b');box(56,y,12,THR_BOT-y,6,'#3ecf6a');
+  box(34,y-11,56,22,9,'#e8862a','#fff');
+  g.direction='ltr';text(Math.round(throttle*100)+'%',62,442,17,'#ffd84a');g.direction='rtl';
 }
 
 // ───── التحديث ─────
@@ -468,8 +531,10 @@ function update(dt){
   if(state==='pause'||state==='wait'||state==='nofuel'&&!falling&&overIn<=0)return;
   const turn=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0);
   if(turn)want=heading+turn*.6;
+  const gas=(keys.ArrowUp||keys.w?1:0)-(keys.ArrowDown||keys.s?1:0);
+  if(gas&&state==='play')setThrottle(throttle+gas*.7*dt);
   const diff=wrap(want-heading,Math.PI*2);heading+=Math.sign(diff)*Math.min(Math.abs(diff),TURN*dt);
-  if(state==='play'){cam.x=mod(cam.x+Math.cos(heading)*SPEED*dt,WW);cam.y=mod(cam.y+Math.sin(heading)*SPEED*dt,WH)}
+  if(state==='play'){const v=SPEED*throttle;cam.x=mod(cam.x+Math.cos(heading)*v*dt,WW);cam.y=mod(cam.y+Math.sin(heading)*v*dt,WH)}
   buildGrid();
   for(const o of cars)drive(o,dt);
   for(const o of tanks)drive(o,dt);
@@ -590,6 +655,7 @@ function hud(){
   g.direction='rtl';
   g.drawImage(img.btn_home,23,24,78,77);
   box(23,112,78,40,10,'#1d2c35e6','#8fa3ad');text(sound?'🔊':'🔇',62,140,22,'#fff');
+  speedBar();
   // القنابل المتبقية
   box(1030,36,268,54,12,'#22333f','#7d8f99',3);
   text('القنابل المتبقية: ',1240,72,23,'#fff','right');text(String(bombs),1086,72,26,'#ffd84a');
@@ -656,24 +722,28 @@ cv.onpointerdown=e=>{
   if(p.x>1180&&p.y<132)return buy();
   if(p.x>505&&p.x<840&&p.y>78&&p.y<122)return askFuel();
   if((p.x>1124&&p.y>556)||(p.x>990&&p.y<100)||(p.x>460&&p.x<884&&p.y>690))return;
+  if(p.x<110&&p.y<460){thrPointer=e.pointerId;cv.setPointerCapture(e.pointerId);return slide(p)}
   steer=e.pointerId;cv.setPointerCapture(e.pointerId);aim(p);
 };
-cv.onpointermove=e=>{if(e.pointerId===steer&&state==='play')aim(pos(e))};
-cv.onpointerup=cv.onpointercancel=e=>{if(e.pointerId===steer)steer=null};
+cv.onpointermove=e=>{if(e.pointerId===thrPointer)return slide(pos(e));if(e.pointerId===steer&&state==='play')aim(pos(e))};
+cv.onpointerup=cv.onpointercancel=e=>{if(e.pointerId===thrPointer)thrPointer=null;if(e.pointerId===steer)steer=null};
 addEventListener('keydown',e=>{
   keys[e.key]=true;
+  if(e.key==='ArrowUp'||e.key==='ArrowDown')e.preventDefault();
   if(e.code==='Space'){e.preventDefault();if(!e.repeat){audio();drop()}}
 });
 addEventListener('keyup',e=>delete keys[e.key]);
 addEventListener('blur',()=>{for(const k in keys)delete keys[k]});
 
-let last=0;function loop(now){const dt=Math.min(.04,(now-(last||now))/1000);last=now;update(dt);draw();requestAnimationFrame(loop)}
+let last=0;function loop(now){const dt=Math.min(.04,(now-(last||now))/1000);last=now;if(!busy){update(dt);draw()}requestAnimationFrame(loop)}
 (async()=>{
   $('txt').style.whiteSpace='pre-line';
   // لو الخزان فاضي لا نخصم رسوم دخول: اللاعب أصلاً محتاج يموّن
   await Week.enter({key:'mon',day:'Monday',dayName:'الإثنين',free:id=>readFuel(id)<=0});
-  try{
-    high=Week.best;fuel=fuelSaved=readFuel(userId());await load;reset();requestAnimationFrame(loop);
-    menu('دمّر الأهداف العسكرية وابتعد عن البيوت السلمية!\nالمس الشاشة أو اسحب لتغيير اتجاه الطيارة، واضغط DROP BOMB لما الدبابة تكون داخل الدايرة الحمراء\nالدبابات والطيارات والسفن أهداف عسكرية، وحاملة الطائرات محتاجة '+CARRIER_HP+' قنابل\nهدف = +'+TANK_REWARD+' coin  •  بيت = -'+HOUSE_FINE+' coin  •  البنزين 5 دقائق',[['ابدأ',()=>{resume();if(fuel<=0)outOfFuel()}]]);
-  }catch(e){console.error(e);menu('تعذّر تشغيل اللعبة. أعد تحميل الصفحة',[])}
+  high=Week.best;fuel=fuelSaved=readFuel(userId());
+  const items=[['🎯','دمّر الأهداف العسكرية: الدبابات والطيارات والسفن'],['🏠','ابتعد عن البيوت السلمية: كل بيت = \u2066-'+HOUSE_FINE+' coin\u2069'],
+    ['👆','المس الشاشة أو اسحب لتغيير اتجاه الطيارة'],['💣','اضغط DROP BOMB لما الهدف يبقى جوه الدايرة الحمراء'],['🎚️','اتحكم في السرعة من الشريط اللي على الشمال'],
+    ['💰','كل هدف = \u2066+'+TANK_REWARD+' coin\u2069'],['🚢','حاملة الطائرات محتاجة '+CARRIER_HP+' قنابل'],['➕','تبدأ بقنبلتين، والقنبلة الزيادة بـ '+BOMB_PRICE+' coin'],['⛽','البنزين '+FUEL/60+' دقائق، والتموين بـ '+FUEL_PRICE+' coin']];
+  $('help').replaceChildren(...items.map(([icon,t])=>{const li=document.createElement('li'),b=document.createElement('b'),sp=document.createElement('span');b.textContent=icon;sp.textContent=t;li.append(b,sp);return li}));
+  menu('مغامرة الإثنين',[['ابدأ',start]],true);
 })();
