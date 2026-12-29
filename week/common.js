@@ -120,6 +120,11 @@
     get best() { return best; },
     earn(n) { pending += n; $('claim-note').textContent = ''; paint(); },
     spend,
+    // بيانات اللاعب للتيشرت: الاسم والأفاتار وترتيبه في لعبة اليوم
+    async player() {
+      const [[u], above] = await Promise.all([api(mine() + '&select=name,avatar_url'), api(`?select=status&${col}=gt.${best}`)]);
+      return { name: u.name || '', avatar: u.avatar_url, rank: above.filter(x => x.status !== 'blocked').length + 1 };
+    },
     score(n) { if (n <= best) return; best = n; if (!saveTimer) saveTimer = setTimeout(saveBest, 800); },
     // يرجع وعداً لا يتحقق إلا بعد الدخول الفعلي للعبة
     enter({ key, day, dayName, free }) {
