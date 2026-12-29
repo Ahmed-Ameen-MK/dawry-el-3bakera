@@ -1,7 +1,14 @@
 <!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>مغامرة الإثنين</title>
 <script src="/js/guard.js"></script>
 <link rel="stylesheet" href="../common.css">
-<style>.stage{background:#2b3236}.stage canvas{cursor:crosshair}</style></head><body>
+<style>.stage{background:#2b3236}.stage canvas{cursor:crosshair}
+#help{list-style:none;margin:0 0 10px;padding:0;text-align:right;direction:rtl;width:min(94%,520px);max-height:calc(100vh - 150px);overflow:auto;font-size:clamp(11px,min(1.4vw,2.2vh),17px);line-height:1.4}
+#help li{display:flex;gap:9px;padding:2px 10px;border-bottom:1px solid #ffffff1f}
+#help b{flex:none;width:1.6em;text-align:center}
+#bar{justify-content:flex-start!important;gap:0!important;flex-wrap:nowrap!important;width:min(80%,380px);height:12px;border-radius:7px;background:#ffffff2e;overflow:hidden}
+#bar i{display:block;height:100%;width:0;background:#3ecf6a}
+#msg{overflow:auto;place-content:safe center}
+#msg [hidden]{display:none}</style></head><body>
 <div class="layout">
   <aside class="side">
     <button class="claim" id="claim" type="button" disabled>＋ أضف لرصيدي<strong id="claim-num">0</strong></button>
@@ -12,7 +19,7 @@
   </aside>
   <main class="stage">
     <canvas id="c" width="1344" height="756"></canvas>
-    <div class="overlay" id="msg" hidden><p id="txt"></p><div id="btns"></div></div>
+    <div class="overlay" id="msg" hidden><p id="txt"></p><ul id="help" hidden></ul><div id="bar" hidden><i></i></div><div id="btns"></div></div>
     <div class="overlay" id="gate"><p id="gate-text">جاري التحميل…</p><div id="gate-btns"></div></div>
   </main>
 </div>

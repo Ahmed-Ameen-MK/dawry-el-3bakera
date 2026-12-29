@@ -2,7 +2,7 @@
 (window.WeekSim=window.WeekSim||{}).mon=function(canvas){
 const g=canvas.getContext('2d'),W=1344,H=440,TH=152,RD=44;
 canvas.width=W;canvas.height=H;
-const load=n=>{const i=new Image();i.src='/week/monday/assets/'+n;return i};
+const load=n=>{const i=new Image();i.src='/week/monday/assets/'+n+'?v=4';return i};
 const tiles='abcdhil'.split('').map(n=>load('tile_'+n+'.webp')),tank=load('tank.png');
 const STEP=284+RD,ROW=TH+RD;
 let raf,off=false,last=0,x=0,target=null,boom=null,marks=[],wait=1;
