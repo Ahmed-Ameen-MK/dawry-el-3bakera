@@ -100,13 +100,16 @@ function placeBall(g) {
 // ───── اللاعبين: مجسم حقيقي يتبع حركات Mixamo ─────
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), done = {};
 // الوزن = حجم الملف بالكيلوبايت، عشان النسبة تمشي مع التحميل الفعلي
-const SIZES = { player: 1839, kick: 62, idle: 126, miss: 84, block: 85, block2: 82, scoop: 91, ball: 333, stadium: 5044 };
+const SIZES = { player: 1839, kick: 62, idle: 126, miss: 84, block: 85, block2: 82, scoop: 91, ball: 333, stadium: 5044, celebrate: 102 };
 const FILES = Object.keys(SIZES), TOTAL = Object.values(SIZES).reduce((x, y) => x + y, 0);
 let pct = 0;
 const show = (pc, text) => { pct = Math.max(pct, Math.round(pc)); $('bar').style.width = pct + '%'; $('pc').textContent = pct + '%'; if (text) $('step').textContent = text; };
 // التحميل = 0..90%، وتجهيز الملعب = 90..100%
 const progress = (n, v) => { done[n] = v; show(FILES.reduce((x, f) => x + (done[f] || 0) * SIZES[f], 0) / TOTAL * 90); };
 const load = n => loader.loadAsync(`models/${n}.glb`, e => progress(n, Math.min(e.loaded / (e.total || SIZES[n] * 1024), .99))).then(g => (progress(n, 1), g));
+// حركات الاحتفال (Transition ثم Jog ثم Laying) متحولة من FBX لملف واحد
+const loadCelebrate = () => fetch('models/celebrate.json').then(r => { if (!r.ok) throw new Error('celebrate ' + r.status); return r.json(); })
+  .then(j => (progress('celebrate', 1), Object.fromEntries(Object.entries(j).map(([k, c]) => [k, THREE.AnimationClip.parse(c)]))));
 const paintNow = () => new Promise(ok => requestAnimationFrame(() => setTimeout(ok)));
 const key = n => n.replace(/^mixamorig\d*:?/, '');
 // تلوين الزي حسب موضع النقطة على الجسم، وطباعة الظهر والصدر على التيشرت
@@ -147,7 +150,10 @@ function dress(anim, model, kit) {
     s_.setFromMatrixPosition(from.Hips.matrixWorld).multiplyScalar(ratio); b.Hips.position.copy(b.Hips.parent.position.y ? s_.sub(b.Hips.parent.position) : s_);
   };
   const s_ = new V(), mixer = new THREE.AnimationMixer(src);
-  return { root, b, mixer, sync, update(dt) { mixer.update(dt); sync(); }, play(clip, once, speed = 1) { mixer.stopAllAction(); const a = mixer.clipAction(clip); a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat); a.clampWhenFinished = true; a.timeScale = speed; a.reset().play(); return a; } };
+  let cur;
+  return { root, b, mixer, sync, update(dt) { mixer.update(dt); sync(); }, play(clip, once, speed = 1) { mixer.stopAllAction(); const a = mixer.clipAction(clip); a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat); a.clampWhenFinished = true; a.timeScale = speed; a.reset().play(); return cur = a; },
+    // انتقال ناعم من الحركة الحالية لحركة تانية
+    fade(clip, sec, once, speed = 1) { const a = mixer.clipAction(clip).reset(); a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat); a.clampWhenFinished = true; a.timeScale = speed; a.play(); if (cur && cur !== a) a.crossFadeFrom(cur, sec); return cur = a; } };
 }
 const image = src => new Promise(ok => { if (!src) return ok(null); const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
 const shirtTex = draw => tex(512, 512, g => { g.textAlign = 'center'; draw(g); });
@@ -157,7 +163,7 @@ let player, keeper, clips, kickClip, contact = .7, streak = 0, state = 'wait', t
 const spot = new V(0, .11, 0), hud = () => { $('score').textContent = streak; $('best').textContent = Week.best; $('news').className = ''; $('news').textContent = 'ركلات الترجيح'; };
 const news = (text, cls) => { $('news').textContent = text; $('news').className = cls; };
 function reset() {
-  state = 'aim'; t = 0; ball.position.copy(spot); net.position.z = GZ - 1.6;
+  state = 'aim'; t = 0; player.root.position.copy(home); player.root.rotation.y = Math.PI; ball.position.copy(spot); net.position.z = GZ - 1.6;
   player.play(kickClip, true); player.update(0); player.mixer.timeScale = 0;
   keeper.play(clips.idle); keeper.root.position.set(0, 0, GZ + .25); keeper.root.rotation.z = 0; keeper.root.scale.x = 1; side = 0;
   cam.position.set(0, 2.7, 6.6); cam.lookAt(0, .8, -7); ball.material.depthTest = false; ballMats.forEach(m => m.depthTest = false); ball.renderOrder = 5; hud();
@@ -185,10 +191,37 @@ function over() {
   $('btns').replaceChildren(again); $('msg').hidden = false;
 }
 
+// ───── احتفال الجول: وقفة، جري، وبعدين ينام على النجيلة ─────
+const home = new V(), RUN = new V(.85, 0, .52).normalize(), from0 = new V(), to0 = new V(), want = new V(), gaze = new V();
+let celeb, ct = 0, phase = 0;
+function celebrate() {
+  state = 'celebrate'; ct = 0; phase = 0; gaze.set(0, .8, -7);
+  // التسديدة بتحرك الجسم لقدام، فننقل الـ root لمكان الوسط مع الانتقال عشان اللاعب ما يتزحلقش
+  player.root.updateMatrixWorld(true); player.b.Hips.getWorldPosition(to0).setY(0); from0.copy(player.root.position);
+  player.mixer.timeScale = 1; player.fade(celeb.stand, .35, true);
+}
+function celebrateFrame(dt) {
+  ct += dt; const p = player.root.position;
+  if (phase === 0) { p.lerpVectors(from0, to0, Math.min(ct / .35, 1)); if (ct >= .65) { phase = 1; player.fade(celeb.jog, .25, false, 1.3); } }
+  if (phase === 1) {
+    let d = Math.atan2(RUN.x, RUN.z) - player.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d));
+    player.root.rotation.y += d * Math.min(dt * 7, 1);
+    p.addScaledVector(RUN, 3.2 * Math.min((ct - .65) / .4, 1) * dt);
+    if (ct >= 3.1) { phase = 2; player.fade(celeb.lay, .7, true); }
+  }
+  if (phase === 2) p.addScaledVector(RUN, 3.2 * Math.max(0, 1 - (ct - 3.1) / .7) * dt);
+  // الكاميرا تسبقه وهو بيجري، وتطلع فوقه لما ينام
+  const lying = phase === 2;
+  want.copy(p).addScaledVector(RUN, lying ? 1.8 : 4.2); want.y = lying ? 3.1 : 1.7;
+  cam.position.lerp(want, 1 - Math.exp(-dt * (lying ? 2 : 3)));
+  want.copy(p).setY(lying ? .2 : 1); gaze.lerp(want, 1 - Math.exp(-dt * 6)); cam.lookAt(gaze);
+  if (ct >= 5.8) reset();
+}
+
 // ───── السحب من الكرة: الاتجاه = التصويب، والسرعة = القوة ─────
 const at = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * 1344 / r.width, y: (e.clientY - r.top) * 756 / r.height, t: e.timeStamp }; };
 const onScreen = p => { const v = p.clone().project(cam); return { x: (v.x + 1) * 672, y: (1 - v.y) * 378 }; };
-cv.onpointerdown = e => { if (state !== 'aim') return; const p = at(e), o = onScreen(ball.position); if (Math.hypot(p.x - o.x, p.y - o.y) < 90) { swipe = [p]; cv.setPointerCapture(e.pointerId); } };
+cv.onpointerdown = e => { if (state === 'celebrate') { if (ct > .5) reset(); return; } if (state !== 'aim') return; const p = at(e), o = onScreen(ball.position); if (Math.hypot(p.x - o.x, p.y - o.y) < 90) { swipe = [p]; cv.setPointerCapture(e.pointerId); } };
 cv.onpointermove = e => swipe && swipe.push(at(e));
 cv.onpointercancel = () => swipe = null;
 cv.onpointerup = e => {
@@ -242,7 +275,7 @@ function frame() {
   const dt = Math.min(clock.getDelta(), .05); t += dt;
   player.update(dt); keeper.update(dt);
   if (state === 'intro') intro();
-  time.value += dt; cheer.value += ((state === 'done' && shot.goal ? 1 : 0) - cheer.value) * dt * 4;
+  time.value += dt; cheer.value += (((state === 'done' || state === 'celebrate') && shot.goal ? 1 : 0) - cheer.value) * dt * 4;
   if (state === 'run' && t >= contact) { state = 'fly'; t = 0; dive(); }
   if (state === 'fly' || (state === 'done' && shot.goal !== undefined)) {
     const k = Math.min(t / .5, 1);
@@ -259,13 +292,14 @@ function frame() {
       else finish(false, x < GW + .18 && y < GH + .18 ? 'في العارضة والقائم!' : 'برا المرمى!');
     }
     if (state === 'done') shot.v = ball.position.clone().sub(prev).divideScalar(dt || .016);
-  } else if (state === 'done') {
+  } else if (state === 'done' || state === 'celebrate') {
     const v = shot.v; v.y -= 9.8 * dt; ball.position.addScaledVector(v, dt);
     if (ball.position.y < .11) { ball.position.y = .11; v.y *= -.45; v.x *= .9; v.z *= .9; }
     if (shot.goal && ball.position.z < GZ - 1.5) { ball.position.z = GZ - 1.5; v.multiplyScalar(.15); net.position.z = GZ - 1.95; }
     if (!shot.goal && ball.position.z < GZ && v.z < 0 && Math.abs(ball.position.x) < GW + .2) v.z *= -.35;
     net.position.z += (GZ - 1.6 - net.position.z) * dt * 5;
-    if (t > 2) shot.goal ? reset() : over();
+    if (state === 'done') { if (shot.goal) { if (t > .8) celebrate(); } else if (t > 2) over(); }
+    if (state === 'celebrate') celebrateFrame(dt);
   }
   R.render(S, cam);
 }
@@ -274,7 +308,8 @@ function frame() {
   await Week.enter({ key: 'tue', day: 'Tuesday', dayName: 'الثلاثاء' });
   try {
     $('load').hidden = false; show(0, 'بنحمّل الستاد واللاعبين…');
-    const [me, ...g] = await Promise.all([Week.player(), ...FILES.map(load)]);
+    const [me, anims, ...g] = await Promise.all([Week.player(), loadCelebrate(), ...FILES.filter(f => f !== 'celebrate').map(load)]);
+    celeb = anims;
     const [model, kick, idle, miss, block, block2, scoop, ballGlb, stadium] = g;
     show(92, 'بنركّب الستاد…'); await paintNow();
     placeStadium(stadium.scene); placeBall(ballGlb); kickClip = kick.animations[0];
@@ -300,7 +335,7 @@ function frame() {
         (last[n] ||= new V()).copy(now);
       }
     }
-    player.root.position.set(-foot.x, 0, -foot.z + .14);
+    player.root.position.set(-foot.x, 0, -foot.z + .14); home.copy(player.root.position);
     show(96, 'بنجهّز أرض الملعب…'); await paintNow();
     startIntro(); await R.compileAsync(S, cam); R.render(S, cam); // تجهيز الشيدرز قبل الاستعراض عشان ما يقطعش
     show(100, 'يلا بينا'); await new Promise(ok => setTimeout(ok, 300));
