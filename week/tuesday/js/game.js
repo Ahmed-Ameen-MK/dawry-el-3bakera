@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshSurfaceSampler } from 'three/addons/math/MeshSurfaceSampler.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 
 const $ = i => document.getElementById(i), cv = $('c'), V = THREE.Vector3;
 const R = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
 R.setSize(1344, 756, false); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.toneMapping = THREE.ACESFilmicToneMapping;
-const S = new THREE.Scene(); S.background = new THREE.Color('#071225'); S.fog = new THREE.Fog('#071225', 30, 70);
-const cam = new THREE.PerspectiveCamera(42, 16 / 9, .1, 120);
+const S = new THREE.Scene(); S.background = new THREE.Color('#071225'); 
+const cam = new THREE.PerspectiveCamera(42, 16 / 9, .1, 600);
 S.add(new THREE.HemisphereLight('#cfe0ff', '#2a4a20', 1.4));
 for (const [x, z, p, sh] of [[-10, 6, 2.2, true], [12, -4, 1.2], [0, -20, .8]]) {
   const l = new THREE.DirectionalLight('#fff5e0', p); l.position.set(x, 14, z); l.castShadow = !!sh;
@@ -18,15 +20,22 @@ const add = (geo, m, x = 0, y = 0, z = 0, parent = S) => { const o = new THREE.M
 
 // ───── الملعب (نقطة الجزاء z=0 وخط المرمى z=-11) ─────
 const GZ = -11, GW = 3.66, GH = 2.44;
-const grass = tex(1024, 1024, (g, w) => {
-  for (let i = 0; i < 16; i++) { g.fillStyle = i % 2 ? '#2f7d2c' : '#3a9134'; g.fillRect(0, i * 64, w, 64); }
-  for (let i = 0; i < 40000; i++) { g.fillStyle = Math.random() < .5 ? '#0002' : '#fff1'; g.fillRect(Math.random() * w, Math.random() * w, 2, 4); }
-  const X = x => (x + 25) * w / 50, Y = z => (z + 25) * w / 50, box = (x, z0, z1) => g.strokeRect(X(-x), Y(z0), X(x) - X(-x), Y(z1) - Y(z0));
-  g.strokeStyle = g.fillStyle = '#eee'; g.lineWidth = 3; box(20.16, GZ, 5.5); box(9.16, GZ, -5.5);
-  g.beginPath(); g.moveTo(0, Y(GZ)); g.lineTo(w, Y(GZ)); g.stroke(); g.beginPath(); g.arc(X(0), Y(0), 4, 0, 7); g.fill();
-  g.beginPath(); g.arc(X(0), Y(0), 9.15 * w / 50, .65, Math.PI - .65); g.stroke();
+const PW = 75, PL = 115, PZ = 40, END = GZ + 105, MID = GZ + 52.5; // أرضية كاملة، ملعب 68×105
+const grass = tex(1024, 2048, (g, w, h) => {
+  const X = x => (x + PW / 2) * w / PW, Y = z => (z - PZ + PL / 2) * h / PL, sx = w / PW, sy = h / PL;
+  for (let z = PZ - PL / 2, i = 0; z < PZ + PL / 2; z += 5.25, i++) { g.fillStyle = i % 2 ? '#2f7d2c' : '#3a9134'; g.fillRect(0, Y(z), w, 5.25 * sy + 1); }
+  for (let i = 0; i < 90000; i++) { g.fillStyle = Math.random() < .5 ? '#0002' : '#fff1'; g.fillRect(Math.random() * w, Math.random() * h, 2, 3); }
+  g.strokeStyle = g.fillStyle = '#eee'; g.lineWidth = 3;
+  const box = (x, z0, z1) => g.strokeRect(X(-x), Y(Math.min(z0, z1)), 2 * x * sx, Math.abs(z1 - z0) * sy);
+  const arc = (z, r, a, b) => { g.beginPath(); g.ellipse(X(0), Y(z), r * sx, r * sy, 0, a, b); g.stroke(); };
+  const dot = z => { g.beginPath(); g.ellipse(X(0), Y(z), .15 * sx, .15 * sy, 0, 0, 7); g.fill(); };
+  box(34, GZ, END); g.beginPath(); g.moveTo(X(-34), Y(MID)); g.lineTo(X(34), Y(MID)); g.stroke(); arc(MID, 9.15, 0, 7); dot(MID);
+  for (const [line, d, a] of [[GZ, 1, .645], [END, -1, Math.PI + .645]]) {
+    box(20.16, line, line + d * 16.5); box(9.16, line, line + d * 5.5);
+    dot(line + d * 11); arc(line + d * 11, 9.15, a, a + Math.PI - 1.29);
+  }
 });
-const ground = add(new THREE.PlaneGeometry(50, 50), mat('#fff', { map: grass, roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.castShadow = false;
+const ground = add(new THREE.PlaneGeometry(PW, PL), mat('#fff', { map: grass, roughness: 1 }), 0, 0, PZ); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.castShadow = false;
 const white = mat('#f4f4f4', { roughness: .3 });
 for (const x of [-GW, GW]) add(new THREE.CylinderGeometry(.06, .06, GH, 16), white, x, GH / 2, GZ);
 add(new THREE.CylinderGeometry(.06, .06, GW * 2 + .12, 16), white, 0, GH, GZ).rotation.z = Math.PI / 2;
@@ -34,6 +43,11 @@ const netTex = (rx, ry) => { const t = tex(32, 32, g => { g.strokeStyle = '#fffc
 const net = add(new THREE.PlaneGeometry(GW * 2, GH), netTex(48, 16), 0, GH / 2, GZ - 1.6); net.castShadow = false;
 add(new THREE.PlaneGeometry(GW * 2, 1.6), netTex(48, 10), 0, GH, GZ - .8).rotation.x = Math.PI / 2;
 for (const x of [-GW, GW]) add(new THREE.PlaneGeometry(1.6, GH), netTex(10, 16), x, GH / 2, GZ - .8).rotation.y = Math.PI / 2;
+// المرمى التاني: نسخة من المرمى الأول
+for (const o of S.children.filter(o => o.isMesh && o !== ground && o.position.z <= GZ)) {
+  const c = o.clone(); c.position.z = GZ + END - o.position.z; S.add(c);
+}
+let seatCrowd;
 const time = { value: 0 }, cheer = { value: 0 };
 {
   const N = 5200, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), col = new THREE.Color();
@@ -46,32 +60,54 @@ const time = { value: 0 }, cheer = { value: 0 };
     const i = new THREE.InstancedMesh(geo, m, N); i.frustumCulled = false; S.add(i); return i;
   };
   const bodies = wave(new THREE.CapsuleGeometry(.16, .3, 3, 8)), heads = wave(new THREE.SphereGeometry(.12, 8, 6).translate(0, .42, 0));
-  // ثلاث مدرجات متدرجة: خلف المرمى ويمينه ويساره
-  const step = mat('#33415e');
-  for (let i = 0; i < N; i++) {
-    const stand = i % 5 < 3 ? 0 : i % 5 - 2, row = Math.random() * 12 | 0, u = Math.random() - .5;
-    const y = 1.3 + row * .55, d = row * .75;
-    const p = stand === 0 ? new V(u * 44, y, -20 - d) : new V((stand === 1 ? -1 : 1) * (17 + d), y, -6 + u * 30);
-    m4.compose(p, q, new V(1, 1, 1)); bodies.setMatrixAt(i, m4); heads.setMatrixAt(i, m4);
-    bodies.setColorAt(i, col.setHSL(Math.random() < .5 ? .98 : Math.random(), .75, .45)); heads.setColorAt(i, col.setHSL(.07, .5, .3 + Math.random() * .35));
-  }
-  for (let r = 0; r < 12; r++) {
-    add(new THREE.BoxGeometry(45, .55, .75), step, 0, .7 + r * .55, -20 - r * .75);
-    for (const x of [-1, 1]) add(new THREE.BoxGeometry(.75, .55, 31), step, x * (17 + r * .75), .7 + r * .55, -6);
-  }
-  const dark = mat('#141c30');
-  add(new THREE.BoxGeometry(58, .4, 7), dark, 0, 10.5, -28.5);
-  for (const x of [-1, 1]) add(new THREE.BoxGeometry(7, .4, 34), dark, x * 25, 10.5, -7);
-  const lamp = new THREE.MeshBasicMaterial({ color: '#fffbe8', fog: false });
-  for (let x = -22; x <= 22; x += 2) add(new THREE.BoxGeometry(.9, .3, .2), lamp, x, 10.2, -25);
+  bodies.count = heads.count = 0;
+  seatCrowd = seats => {
+    const sampler = new MeshSurfaceSampler(seats).build(), p = new V();
+    for (let i = 0; i < N; i++) {
+      sampler.sample(p); p.applyMatrix4(seats.matrixWorld); p.y += .25;
+      m4.compose(p, q, new V(1, 1, 1)); bodies.setMatrixAt(i, m4); heads.setMatrixAt(i, m4);
+      bodies.setColorAt(i, col.setHSL(Math.random() < .5 ? .98 : Math.random(), .75, .45)); heads.setColorAt(i, col.setHSL(.07, .5, .3 + Math.random() * .35));
+    }
+    bodies.count = heads.count = N;
+    for (const o of [bodies, heads]) o.instanceMatrix.needsUpdate = o.instanceColor.needsUpdate = true;
+  };
+}
+// تركيب الملعب: مقاس حقيقي، وخط مرماه على z = -11
+function placeStadium(model) {
+  const k = .0975; model.scale.setScalar(k); model.position.set(-203.5 * k, -.5 * k - .03, GZ + 684 * k);
+  S.add(model); model.updateMatrixWorld(true);
+  let seats;
+  model.traverse(o => {
+    if (/^(goal|net|field)/i.test(o.name)) o.visible = false;
+    if (o.isMesh && /seats_1_2/i.test(o.name + o.parent.name)) seats = o;
+  });
+  if (seats) seatCrowd(seats);
 }
 const ball = add(new THREE.SphereGeometry(.11, 32, 24), mat('#fff', { roughness: .4, map: tex(512, 256, g => {
   g.fillStyle = '#fff'; g.fillRect(0, 0, 512, 256); g.fillStyle = '#151515';
   for (let r = 0; r < 3; r++) for (let i = 0; i < 6; i++) { g.beginPath(); for (let k = 0; k < 5; k++) g.lineTo(i * 85 + r % 2 * 42 + 20 * Math.cos(k * 1.256), 50 + r * 78 + 20 * Math.sin(k * 1.256)); g.fill(); }
 }) }), 0, .11, 0);
 
+// مجسم الكورة: يتظبط على نصف قطر 0.11 ويتركب مكان الكورة المرسومة
+const ballMats = [];
+function placeBall(g) {
+  const box = new THREE.Box3().setFromObject(g.scene), k = .22 / box.getSize(new V()).x, holder = new THREE.Group();
+  g.scene.position.sub(box.getCenter(new V())); holder.add(g.scene); holder.scale.setScalar(k);
+  g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.renderOrder = 5; ballMats.push(o.material); o.material.depthTest = state !== 'aim'; } });
+  ball.material.visible = false; ball.add(holder);
+}
+
 // ───── اللاعبين: مجسم حقيقي يتبع حركات Mixamo ─────
-const loader = new GLTFLoader(), load = n => loader.loadAsync(`models/${n}.glb`);
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), done = {};
+// الوزن = حجم الملف بالكيلوبايت، عشان النسبة تمشي مع التحميل الفعلي
+const SIZES = { player: 1839, kick: 62, idle: 126, miss: 84, block: 85, block2: 82, scoop: 91, ball: 333, stadium: 5044 };
+const FILES = Object.keys(SIZES), TOTAL = Object.values(SIZES).reduce((x, y) => x + y, 0);
+let pct = 0;
+const show = (pc, text) => { pct = Math.max(pct, Math.round(pc)); $('bar').style.width = pct + '%'; $('pc').textContent = pct + '%'; if (text) $('step').textContent = text; };
+// التحميل = 0..90%، وتجهيز الملعب = 90..100%
+const progress = (n, v) => { done[n] = v; show(FILES.reduce((x, f) => x + (done[f] || 0) * SIZES[f], 0) / TOTAL * 90); };
+const load = n => loader.loadAsync(`models/${n}.glb`, e => progress(n, Math.min(e.loaded / (e.total || SIZES[n] * 1024), .99))).then(g => (progress(n, 1), g));
+const paintNow = () => new Promise(ok => requestAnimationFrame(() => setTimeout(ok)));
 const key = n => n.replace(/^mixamorig\d*:?/, '');
 // تلوين الزي حسب موضع النقطة على الجسم، وطباعة الظهر والصدر على التيشرت
 function paint(m, code, uniforms) {
@@ -124,10 +160,10 @@ function reset() {
   state = 'aim'; t = 0; ball.position.copy(spot); net.position.z = GZ - 1.6;
   player.play(kickClip, true); player.update(0); player.mixer.timeScale = 0;
   keeper.play(clips.idle); keeper.root.position.set(0, 0, GZ + .25); keeper.root.rotation.z = 0; keeper.root.scale.x = 1; side = 0;
-  cam.position.set(0, 2.7, 6.6); cam.lookAt(0, .8, -7); ball.material.depthTest = false; ball.renderOrder = 5; hud();
+  cam.position.set(0, 2.7, 6.6); cam.lookAt(0, .8, -7); ball.material.depthTest = false; ballMats.forEach(m => m.depthTest = false); ball.renderOrder = 5; hud();
 }
 function shoot(target, power, curve) {
-  state = 'run'; t = 0; ball.material.depthTest = true; player.mixer.timeScale = 1;
+  state = 'run'; t = 0; ball.material.depthTest = true; ballMats.forEach(m => m.depthTest = true); player.mixer.timeScale = 1;
   shot = { target, curve, T: 1.05 - .6 * power };
 }
 function dive() {
@@ -166,11 +202,46 @@ cv.onpointerup = e => {
   shoot(target, power, THREE.MathUtils.clamp(-bend / 60, -1.3, 1.3));
 };
 
+// ───── استعراض الستاد: لقطات [المدة، العنوان، مسار الكاميرا، نقطة النظر من → إلى] ─────
+const curve = (...p) => new THREE.CatmullRomCurve3(p.map(a => new V(...a)));
+const v3 = (...a) => new V(...a);
+const SHOTS = [
+  [3.2, 'أهلاً بيكم في الستاد', curve([30, 34, 92], [40, 26, MID], [26, 19, 6]), v3(0, 0, MID), v3(0, 1, 2)],
+  [2.6, 'الجماهير مولّعة المدرجات', curve([-19, 5, 22], [-22, 4.5, 6], [-17, 5, -9]), v3(-34, 4, 8), v3(-24, 4, -20)],
+  [2.2, 'الحارس جاهز', curve([4.5, 1.1, -5], [1.8, 1.3, -6.4], [.6, 1.5, -7.4]), v3(0, 1.1, GZ), v3(0, 1.2, GZ)],
+  [3, 'دورك تسدد', curve([-3.4, 1.5, -3], [-4.2, 2, 3], [0, 2.7, 6.6]), v3(0, 1, .6), v3(0, .8, -7)],
+];
+const INTRO = SHOTS.reduce((a, s) => a + s[0], 0), look = new V();
+function intro() {
+  let u = t, i = 0;
+  while (i < SHOTS.length - 1 && u > SHOTS[i][0]) u -= SHOTS[i++][0];
+  const [dur, title, path, a, b] = SHOTS[i], k = THREE.MathUtils.smoothstep(u / dur, 0, 1);
+  path.getPoint(k, cam.position); cam.lookAt(look.lerpVectors(a, b, k));
+  if ($('cap').textContent !== title) $('cap').textContent = title;
+  // إظلام خفيف بين اللقطات
+  $('fade').style.opacity = Math.max(0, 1 - u / .25, i < SHOTS.length - 1 ? 1 - (dur - u) / .25 : 0);
+  cheer.value = i === 1 ? 1 : cheer.value;
+  if (t >= INTRO) endIntro();
+}
+function startIntro() {
+  reset(); state = 'intro'; t = 0;
+  ball.material.depthTest = true; ballMats.forEach(m => m.depthTest = true);
+  $('hud').hidden = true; $('cine').hidden = false;
+}
+function endIntro() {
+  if (state !== 'intro') return;
+  $('cine').hidden = true; $('hud').hidden = false; reset();
+  $('txt').textContent = 'اسحب بسرعة من الكرة ناحية المكان اللي عايز تسدد فيه. ضياع ركلة واحدة ينهي الدور';
+  const go = document.createElement('button'); go.textContent = 'ابدأ'; go.onclick = () => $('msg').hidden = true;
+  $('btns').replaceChildren(go); $('msg').hidden = false;
+}
+$('skip').onclick = endIntro;
 const clock = new THREE.Clock(), part = new V();
 function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(clock.getDelta(), .05); t += dt;
   player.update(dt); keeper.update(dt);
+  if (state === 'intro') intro();
   time.value += dt; cheer.value += ((state === 'done' && shot.goal ? 1 : 0) - cheer.value) * dt * 4;
   if (state === 'run' && t >= contact) { state = 'fly'; t = 0; dive(); }
   if (state === 'fly' || (state === 'done' && shot.goal !== undefined)) {
@@ -202,8 +273,11 @@ function frame() {
 (async () => {
   await Week.enter({ key: 'tue', day: 'Tuesday', dayName: 'الثلاثاء' });
   try {
-    const [me, ...g] = await Promise.all([Week.player(), ...['player', 'kick', 'idle', 'miss', 'block', 'block2', 'scoop'].map(load)]);
-    const [model, kick, idle, miss, block, block2, scoop] = g; kickClip = kick.animations[0];
+    $('load').hidden = false; show(0, 'بنحمّل الستاد واللاعبين…');
+    const [me, ...g] = await Promise.all([Week.player(), ...FILES.map(load)]);
+    const [model, kick, idle, miss, block, block2, scoop, ballGlb, stadium] = g;
+    show(92, 'بنركّب الستاد…'); await paintNow();
+    placeStadium(stadium.scene); placeBall(ballGlb); kickClip = kick.animations[0];
     clips = { idle: idle.animations[0], miss: miss.animations[0], block: block.animations[0], block2: block2.animations[0], scoop: scoop.animations[0] };
     const [avatar, logo] = await Promise.all([image(me.avatar), image('/icon.png')]);
     const back = shirtTex(c => { c.fillStyle = '#fff'; c.font = 'bold 56px system-ui'; c.fillText(me.name, 256, 120, 300); c.font = '900 230px system-ui'; c.fillText(me.rank, 256, 350, 300); });
@@ -227,9 +301,9 @@ function frame() {
       }
     }
     player.root.position.set(-foot.x, 0, -foot.z + .14);
-    reset(); frame();
-    $('txt').textContent = 'اسحب بسرعة من الكرة ناحية المكان اللي عايز تسدد فيه. ضياع ركلة واحدة ينهي الدور';
-    const go = document.createElement('button'); go.textContent = 'ابدأ'; go.onclick = () => $('msg').hidden = true;
-    $('btns').replaceChildren(go); $('msg').hidden = false;
-  } catch (e) { console.error(e); $('txt').textContent = 'تعذّر تحميل اللعبة، أعد تحميل الصفحة'; $('msg').hidden = false; }
+    show(96, 'بنجهّز أرض الملعب…'); await paintNow();
+    startIntro(); await R.compileAsync(S, cam); R.render(S, cam); // تجهيز الشيدرز قبل الاستعراض عشان ما يقطعش
+    show(100, 'يلا بينا'); await new Promise(ok => setTimeout(ok, 300));
+    $('load').hidden = true; clock.getDelta(); frame();
+      } catch (e) { console.error(e); $('load').hidden = true; $('txt').textContent = 'تعذّر تحميل اللعبة، أعد تحميل الصفحة'; $('msg').hidden = false; }
 })();
