@@ -4,7 +4,7 @@
     { id: 'Saturday', name: 'مغامرة السبت', url: '/week/suterday/game', sim: 'sat' },
     { id: 'Sunday', name: 'مغامرة الأحد', url: '/week/sunday/game', sim: 'sun' },
     { id: 'Monday', name: 'مغامرة الاثنين', url: '/week/monday/game', sim: 'mon' },
-    { id: 'Tuesday', name: 'مغامرة الثلاثاء' },
+    { id: 'Tuesday', name: 'مغامرة الثلاثاء', url: '/week/tuesday/game' },
     { id: 'Wednesday', name: 'مغامرة الأربعاء' },
     { id: 'Thursday', name: 'مغامرة الخميس' },
     { id: 'Friday', name: 'مغامرة الجمعة' }
