@@ -61,12 +61,19 @@ const mod=(v,m)=>((v%m)+m)%m,wrap=(d,m)=>mod(d+m/2,m)-m/2;
 const dist=(ax,ay,bx,by)=>Math.hypot(wrap(ax-bx,WW),wrap(ay-by,WH));
 
 // الأرض متقسمة قطع 1024 حتى تشتغل على التابلت
+// الأجهزة الضعيفة (موبايل/تابلت/رام قليلة) ترسم الأرض بنص الدقة = ربع الذاكرة
+const WEAK=matchMedia('(pointer:coarse)').matches||(navigator.deviceMemory||8)<=4||(navigator.hardwareConcurrency||8)<=4;
+const RES=WEAK?.5:.75; // دقة قطع الأرض
+const SEA_RES=WEAK?.25:.5; // دقة طبقة البحر المؤقتة
 const CH=1024,chunks=[];
-for(let y=0;y<WH;y+=CH)for(let x=0;x<WW;x+=CH){const c=document.createElement('canvas');c.width=Math.min(CH,WW-x);c.height=Math.min(CH,WH-y);chunks.push({x,y,c,g:c.getContext('2d')})}
+for(let y=0;y<WH;y+=CH)for(let x=0;x<WW;x+=CH){
+  const w=Math.min(CH,WW-x),h=Math.min(CH,WH-y),c=document.createElement('canvas');c.width=Math.ceil(w*RES);c.height=Math.ceil(h*RES);
+  const cg=c.getContext('2d',{alpha:false});cg.scale(RES,RES);chunks.push({x,y,w,h,c,g:cg});
+}
 // يرسم على الأرض بإحداثيات العالم، مع مراعاة اللف عند الحواف
 function paint(x0,y0,x1,y1,fn){
   for(const ox of[-WW,0,WW])for(const oy of[-WH,0,WH])for(const k of chunks){
-    if(x1+ox<k.x||x0+ox>k.x+k.c.width||y1+oy<k.y||y0+oy>k.y+k.c.height)continue;
+    if(x1+ox<=k.x||x0+ox>=k.x+k.w||y1+oy<=k.y||y0+oy>=k.y+k.h)continue;
     k.g.save();k.g.translate(ox-k.x,oy-k.y);fn(k.g);k.g.restore();
   }
 }
@@ -75,9 +82,9 @@ function drawSea(q){
   const H=LAND-SEA;
   q.fillStyle='#1d6485';q.fillRect(0,SEA,WW,H);
   // بقع أعمق وأفتح، ثم موجات صغيرة وزبد متناثر
-  for(let i=0;i<520;i++){const x=rand(0,WW),r=rand(70,240),y=rand(SEA+r,LAND-r),c=Math.random()<.55?'9,52,84':'62,148,170';const gr=q.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,`rgba(${c},.3)`);gr.addColorStop(1,`rgba(${c},0)`);q.fillStyle=gr;q.fillRect(x-r,y-r,r*2,r*2)}
+  for(let i=0;i<(WEAK?180:520);i++){const x=rand(0,WW),r=rand(70,240),y=rand(SEA+r,LAND-r),c=Math.random()<.55?'9,52,84':'62,148,170';const gr=q.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,`rgba(${c},.3)`);gr.addColorStop(1,`rgba(${c},0)`);q.fillStyle=gr;q.fillRect(x-r,y-r,r*2,r*2)}
   q.lineCap='round';
-  for(let i=0;i<9000;i++){const x=rand(0,WW),y=rand(SEA+10,LAND-10),w=rand(7,24),foam=Math.random()<.06;
+  for(let i=0;i<(WEAK?3000:9000);i++){const x=rand(0,WW),y=rand(SEA+10,LAND-10),w=rand(7,24),foam=Math.random()<.06;
     q.strokeStyle=foam?'rgba(230,246,250,.55)':Math.random()<.5?'rgba(140,205,222,.28)':'rgba(8,45,72,.3)';q.lineWidth=foam?3:2;
     q.beginPath();q.moveTo(x-w,y+2);q.quadraticCurveTo(x,y-rand(2,7),x+w,y);q.stroke()}
   for(const[n,x,y,s]of[['island2',420,380,1.3],['island1',1700,820,1.7],['island2',2950,300,1],['island1',3800,1180,1.5],['island2',1050,1250,1.5]])
@@ -89,9 +96,12 @@ function drawSea(q){
     q.strokeStyle='#e8f6f8cc';q.lineWidth=5;q.beginPath();for(let x=0;x<=WW;x+=24)q.lineTo(x,edge+d*(52+Math.sin(x/70)*7));q.stroke();
   }
 }
+const asphalt=document.createElement('canvas');asphalt.width=asphalt.height=256;
+{const a=asphalt.getContext('2d');for(let i=0;i<90;i++){a.fillStyle=Math.random()<.5?'#ffffff0a':'#00000012';a.fillRect(rand(0,252),rand(0,253),rand(1,4),rand(1,3))}}
 function drawRoads(q){
   q.fillStyle='#535d61';q.fillRect(0,LAND,WW,WH-LAND);
-  for(let i=0;i<14000;i++){q.fillStyle=Math.random()<.5?'#ffffff0a':'#00000012';q.fillRect(rand(0,WW),rand(LAND,WH),rand(1,4),rand(1,3))}
+  // حبيبات الأسفلت: مربع صغير بيتكرر، بدل 14000 رسمة لكل قطعة أرض
+  q.fillStyle=q.createPattern(asphalt,'repeat');q.fillRect(0,LAND,WW,WH-LAND);
   q.strokeStyle='#d9dde0';q.lineWidth=2;q.setLineDash([14,12]);q.beginPath();
   for(const y of ROWS_Y){q.moveTo(0,y);q.lineTo(WW,y)}
   for(const x of COLS_X){q.moveTo(x,LAND+44);q.lineTo(x,WH-44)}
@@ -135,12 +145,16 @@ function drawVillage(){
 }
 async function buildCity(progress){
   let step=0;const tick=async()=>{progress(++step/13);await breathe()};
+  await breathe(); // اعرض شاشة التحميل قبل أول خطوة تقيلة
   houses=[];blocks=[];
-  for(const k of chunks){k.g.clearRect(0,0,k.c.width,k.c.height)}
-  // البحر (بنص الدقة لتوفير الذاكرة) ثم الشوارع
-  const layer=document.createElement('canvas');layer.width=WW/2;layer.height=Math.ceil(WH/2);const q=layer.getContext('2d');
-  q.scale(.5,.5);drawSea(q);
-  for(const k of chunks)if(k.y<LAND+60&&k.y+k.c.height>SEA-60)k.g.drawImage(layer,k.x/2,k.y/2,k.c.width/2,k.c.height/2,0,0,k.c.width,k.c.height);
+  for(const k of chunks){k.g.clearRect(0,0,k.w,k.h)}
+  // البحر (بدقة قليلة لتوفير الذاكرة) ثم الشوارع
+  const layer=document.createElement('canvas');layer.width=Math.ceil(WW*SEA_RES);layer.height=Math.ceil(LAND*SEA_RES)+32;const q=layer.getContext('2d');
+  q.scale(SEA_RES,SEA_RES);drawSea(q);
+  for(const k of chunks){
+    const top=Math.max(k.y,SEA-60),bottom=Math.min(k.y+k.h,LAND+60);
+    if(bottom>top)k.g.drawImage(layer,k.x*SEA_RES,top*SEA_RES,k.w*SEA_RES,(bottom-top)*SEA_RES,0,top-k.y,k.w,bottom-top);
+  }
   layer.width=layer.height=0;await tick();
   paint(0,LAND,WW,WH,drawRoads);await tick();
   drawVillage();await tick();
@@ -162,7 +176,7 @@ async function buildCity(progress){
   buildMini();
 }
 const mini=document.createElement('canvas');mini.width=200;mini.height=Math.round(200*WH/WW);
-function buildMini(){const q=mini.getContext('2d'),s=200/WW;for(const k of chunks)q.drawImage(k.c,k.x*s,k.y*s,k.c.width*s+.5,k.c.height*s+.5)}
+function buildMini(){const q=mini.getContext('2d'),s=200/WW;for(const k of chunks)q.drawImage(k.c,k.x*s,k.y*s,k.w*s+.5,k.h*s+.5)}
 
 // ───── شبكة الطرق ─────
 // كل نقطة تقاطع، وجيرانها. العربيات والدبابات بتمشي من نقطة للتانية وتختار طريقها عند كل تقاطع
@@ -492,7 +506,7 @@ async function start(){
     if(!loaded){await loadAssets((l,k)=>progress(l,k*.6));loaded=true;from=.6}
     await reset(k=>progress('بنجهّز المدينة…',from+(1-from)*k*.9));
     // أول رسم لقطع الأرض هنا، تحت شاشة التحميل، مش أثناء اللعب
-    for(let i=0;i<chunks.length;i++){g.drawImage(chunks[i].c,0,0,VW,VH);if(i%6===5)await breathe()}
+    for(let i=0;i<chunks.length;i++){g.drawImage(chunks[i].c,0,0,64,64);await breathe()}
     progress('جاهز!',1);await breathe();
     busy=false;draw();
     if(!looping){looping=true;last=0;requestAnimationFrame(loop)}
@@ -679,7 +693,7 @@ function draw(){
   if(shake)g.translate(rand(-1,1)*shake*16,rand(-1,1)*shake*16);
   const left=cam.x-MX,top=cam.y-MY;
   for(const k of chunks)for(const ox of[-WW,0,WW])for(const oy of[-WH,0,WH]){
-    const x=k.x+ox-left,y=k.y+oy-top;if(x<VW+20&&y<VH+20&&x+k.c.width>-20&&y+k.c.height>-20)g.drawImage(k.c,x,y);
+    const x=k.x+ox-left,y=k.y+oy-top;if(x<VW+20&&y<VH+20&&x+k.w>-20&&y+k.h>-20)g.drawImage(k.c,x,y,k.w+1,k.h+1);
   }
   for(const s of ships)ship(s);
   for(const w of wrecks)w.sink===undefined?sprite(w,true):ship(w,true);
