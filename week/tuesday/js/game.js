@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone } from 'three/addons/utils/SkeletonUtils.js';
 
 const $ = i => document.getElementById(i), cv = $('c'), V = THREE.Vector3;
 const R = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
@@ -33,63 +34,100 @@ const netTex = (rx, ry) => { const t = tex(32, 32, g => { g.strokeStyle = '#fffc
 const net = add(new THREE.PlaneGeometry(GW * 2, GH), netTex(48, 16), 0, GH / 2, GZ - 1.6); net.castShadow = false;
 add(new THREE.PlaneGeometry(GW * 2, 1.6), netTex(48, 10), 0, GH, GZ - .8).rotation.x = Math.PI / 2;
 for (const x of [-GW, GW]) add(new THREE.PlaneGeometry(1.6, GH), netTex(10, 16), x, GH / 2, GZ - .8).rotation.y = Math.PI / 2;
-const crowd = tex(1024, 256, (g, w, h) => {
-  g.fillStyle = '#101a2e'; g.fillRect(0, 0, w, h);
-  for (let y = 8; y < h; y += 11) for (let x = 0; x < w; x += 7) { g.fillStyle = `hsl(${Math.random() * 360} 45% ${25 + Math.random() * 40}%)`; g.fillRect(x, y, 5, 7); g.fillStyle = '#c99a78'; g.fillRect(x + 1, y - 3, 3, 3); }
-});
-add(new THREE.PlaneGeometry(52, 11), new THREE.MeshBasicMaterial({ map: crowd, fog: false }), 0, 6, -22).rotation.x = -.25;
-add(new THREE.PlaneGeometry(40, 1), new THREE.MeshBasicMaterial({ map: tex(1024, 32, g => { g.fillStyle = '#0b3d91'; g.fillRect(0, 0, 1024, 32); g.fillStyle = '#ffc53d'; g.font = 'bold 24px system-ui'; g.direction = 'rtl'; for (let x = 120; x < 1100; x += 256) g.fillText('دوري العباقرة', x, 25); }) }), 0, .5, -16);
-for (const x of [-18, -9, 9, 18]) add(new THREE.BoxGeometry(2.4, .8, .3), new THREE.MeshBasicMaterial({ color: '#fffbe8', fog: false }), x, 12.5, -23);
-
+const time = { value: 0 }, cheer = { value: 0 };
+{
+  const N = 5200, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), col = new THREE.Color();
+  const wave = (geo, o) => {
+    const m = new THREE.MeshLambertMaterial(o);
+    m.onBeforeCompile = sh => { sh.uniforms.time = time; sh.uniforms.cheer = cheer; sh.vertexShader = 'uniform float time,cheer;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      float ph = instanceMatrix[3].x * 2.7 + instanceMatrix[3].z * 4.1 + instanceMatrix[3].y * 3.3;
+      transformed.y += max(0.0, sin(time * (3.0 + cheer * 6.0) + ph)) * (0.08 + cheer * 0.35);
+      transformed.x += sin(time * 2.0 + ph) * 0.05 * transformed.y;`); };
+    const i = new THREE.InstancedMesh(geo, m, N); i.frustumCulled = false; S.add(i); return i;
+  };
+  const bodies = wave(new THREE.CapsuleGeometry(.16, .3, 3, 8)), heads = wave(new THREE.SphereGeometry(.12, 8, 6).translate(0, .42, 0));
+  // ثلاث مدرجات متدرجة: خلف المرمى ويمينه ويساره
+  const step = mat('#33415e');
+  for (let i = 0; i < N; i++) {
+    const stand = i % 5 < 3 ? 0 : i % 5 - 2, row = Math.random() * 12 | 0, u = Math.random() - .5;
+    const y = 1.3 + row * .55, d = row * .75;
+    const p = stand === 0 ? new V(u * 44, y, -20 - d) : new V((stand === 1 ? -1 : 1) * (17 + d), y, -6 + u * 30);
+    m4.compose(p, q, new V(1, 1, 1)); bodies.setMatrixAt(i, m4); heads.setMatrixAt(i, m4);
+    bodies.setColorAt(i, col.setHSL(Math.random() < .5 ? .98 : Math.random(), .75, .45)); heads.setColorAt(i, col.setHSL(.07, .5, .3 + Math.random() * .35));
+  }
+  for (let r = 0; r < 12; r++) {
+    add(new THREE.BoxGeometry(45, .55, .75), step, 0, .7 + r * .55, -20 - r * .75);
+    for (const x of [-1, 1]) add(new THREE.BoxGeometry(.75, .55, 31), step, x * (17 + r * .75), .7 + r * .55, -6);
+  }
+  const dark = mat('#141c30');
+  add(new THREE.BoxGeometry(58, .4, 7), dark, 0, 10.5, -28.5);
+  for (const x of [-1, 1]) add(new THREE.BoxGeometry(7, .4, 34), dark, x * 25, 10.5, -7);
+  const lamp = new THREE.MeshBasicMaterial({ color: '#fffbe8', fog: false });
+  for (let x = -22; x <= 22; x += 2) add(new THREE.BoxGeometry(.9, .3, .2), lamp, x, 10.2, -25);
+}
 const ball = add(new THREE.SphereGeometry(.11, 32, 24), mat('#fff', { roughness: .4, map: tex(512, 256, g => {
   g.fillStyle = '#fff'; g.fillRect(0, 0, 512, 256); g.fillStyle = '#151515';
   for (let r = 0; r < 3; r++) for (let i = 0; i < 6; i++) { g.beginPath(); for (let k = 0; k < 5; k++) g.lineTo(i * 85 + r % 2 * 42 + 20 * Math.cos(k * 1.256), 50 + r * 78 + 20 * Math.sin(k * 1.256)); g.fill(); }
 }) }), 0, .11, 0);
 
-// ───── اللاعبين: جسم مبني على هيكل Mixamo ─────
+// ───── اللاعبين: مجسم حقيقي يتبع حركات Mixamo ─────
 const loader = new GLTFLoader(), load = n => loader.loadAsync(`models/${n}.glb`);
-function dress(gltf, kit) {
-  const root = new THREE.Group(), b = {}; root.add(gltf.scene);
-  gltf.scene.traverse(o => { const n = o.name.replace(/^mixamorig\d*:?/, ''); if (n !== o.name) b[n] = o; });
-  root.updateMatrixWorld(true);
-  const ws = o => o.getWorldScale(new V()).x, wp = n => b[n].getWorldPosition(new V());
-  const size = 1.82 / (wp('Head').distanceTo(wp('Neck')) + wp('Neck').distanceTo(wp('Hips')) + wp('LeftUpLeg').distanceTo(wp('LeftLeg')) + wp('LeftLeg').distanceTo(wp('LeftFoot')) + .001) * .82;
-  gltf.scene.scale.multiplyScalar(size); root.updateMatrixWorld(true);
-  const skin = mat('#b97f5c'), shirt = mat(kit.shirt), short = mat(kit.short), sock = mat(kit.sock), boot = mat('#111', { roughness: .35 });
-  const ball_ = (bone, r, m) => add(new THREE.SphereGeometry(r / ws(b[bone]), 16, 12), m, 0, 0, 0, b[bone]);
-  const limb = (a, c, r0, r1, m) => { const s = ws(b[a]), end = b[c].position, o = add(new THREE.CylinderGeometry(r1 / s, r0 / s, end.length(), 14), m, 0, 0, 0, b[a]); o.position.copy(end).multiplyScalar(.5); o.quaternion.setFromUnitVectors(new V(0, 1, 0), end.clone().normalize()); ball_(a, r0, m); };
-  for (const d of ['Left', 'Right']) {
-    limb(d + 'UpLeg', d + 'Leg', .095, .062, short); limb(d + 'Leg', d + 'Foot', .062, .042, sock);
-    limb(d + 'Foot', d + 'ToeBase', .055, .05, boot); ball_(d + 'ToeBase', .05, boot);
-    limb(d + 'Arm', d + 'ForeArm', .065, .045, shirt); limb(d + 'ForeArm', d + 'Hand', .042, .03, kit.gloves ? shirt : skin);
-    ball_(d + 'Hand', kit.gloves ? .085 : .042, kit.gloves ? mat('#eee') : skin);
-  }
-  ball_('Hips', .14, short); limb('Hips', 'Spine', .14, .13, short); limb('Neck', 'Head', .055, .05, skin);
-  const s = ws(b.Spine1), low = b.Spine1.position.length(), high = b.Spine2.position.length() + b.Neck.position.length();
-  for (const [start, m] of [[-Math.PI / 2, kit.front], [Math.PI / 2, kit.back]]) {
-    const t = add(new THREE.CylinderGeometry(.2 / s, .135 / s, low + high, 24, 1, true, start, Math.PI), m ? mat('#fff', { map: m }) : shirt, 0, (high - low) / 2, 0, b.Spine1); t.scale.z = .66;
-  }
-  const cap = add(new THREE.SphereGeometry(.2 / s, 24, 10, 0, 7, 0, Math.PI / 2), shirt, 0, high, 0, b.Spine1); cap.scale.set(1, .35, .66);
-  const head = ball_('Head', .11, skin); head.position.y = .09 / ws(b.Head); head.scale.set(.92, 1.14, 1);
-  add(new THREE.SphereGeometry(.117 / ws(b.Head), 20, 12, 0, 7, 0, 1.5), mat('#1a100a'), 0, .11 / ws(b.Head), -.01 / ws(b.Head), b.Head).rotation.x = -.35;
-  S.add(root);
-  const mixer = new THREE.AnimationMixer(gltf.scene);
-  return { root, b, mixer, play(clip, once, speed = 1) { mixer.stopAllAction(); const a = mixer.clipAction(clip); a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat); a.clampWhenFinished = true; a.timeScale = speed; a.reset().play(); return a; } };
+const key = n => n.replace(/^mixamorig\d*:?/, '');
+// تلوين الزي حسب موضع النقطة على الجسم، وطباعة الظهر والصدر على التيشرت
+function paint(m, code, uniforms) {
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, uniforms);
+    sh.vertexShader = 'varying vec3 vP,vN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position; vN = normal;');
+    sh.fragmentShader = 'varying vec3 vP,vN;\nuniform sampler2D tf,tb;uniform vec3 c1,c2;\n' + sh.fragmentShader.replace('#include <map_fragment>', code);
+  };
+  m.customProgramCacheKey = () => code; return m;
+}
+function dress(anim, model, kit) {
+  const root = new THREE.Group(), body = clone(model), src = anim.scene, from = {}, b = {}, list = [];
+  root.add(body); S.add(root);
+  src.traverse(o => from[key(o.name)] = o); src.updateMatrixWorld(true);
+  const shirtMat = paint(mat('#fff'), `vec3 col = c1;
+    if (abs(vP.x) < .17 && vP.y > 1.1 && vP.y < 1.52) { bool fr = vN.z > 0.0; vec2 uv = vec2((fr ? vP.x : -vP.x) / .34 + .5, (vP.y - 1.1) / .42);
+      vec4 d = fr ? texture2D(tf, uv) : texture2D(tb, uv); col = mix(col, d.rgb, d.a); }
+    diffuseColor.rgb = col;`, { c1: { value: new THREE.Color(kit.shirt) }, tf: { value: kit.front }, tb: { value: kit.back } });
+  const legMat = paint(mat('#fff'), `diffuseColor.rgb = vP.y > .62 ? c1 : vP.y > .47 ? vec3(.45, .22, .12) : c2;`, { c1: { value: new THREE.Color(kit.short) }, c2: { value: new THREE.Color(kit.sock) } });
+  body.traverse(o => {
+    if (o.isBone) { b[o.name] = o; list.push(o); }
+    if (!o.isMesh) return;
+    o.castShadow = true; o.frustumCulled = false;
+    if (o.name.includes('Outfit_Top')) o.material = shirtMat;
+    if (o.name.includes('Outfit_Bottom')) o.material = legMat;
+    if (o.name.includes('Footwear')) o.material = mat('#111', { roughness: .35 });
+  });
+  body.updateMatrixWorld(true);
+  const ratio = b.Hips.getWorldPosition(new V()).y / from.Hips.getWorldPosition(new V()).y, world = new Map(), tmp = new THREE.Quaternion();
+  const sync = () => {
+    src.updateMatrixWorld(true); world.clear();
+    for (const o of list) {
+      const parent = world.get(o.parent) || new THREE.Quaternion(), s = from[o.name], q = new THREE.Quaternion();
+      if (s) { s.getWorldQuaternion(q); o.quaternion.copy(tmp.copy(parent).invert()).multiply(q); } else q.copy(parent).multiply(o.quaternion);
+      world.set(o, q);
+    }
+    s_.setFromMatrixPosition(from.Hips.matrixWorld).multiplyScalar(ratio); b.Hips.position.copy(b.Hips.parent.position.y ? s_.sub(b.Hips.parent.position) : s_);
+  };
+  const s_ = new V(), mixer = new THREE.AnimationMixer(src);
+  return { root, b, mixer, sync, update(dt) { mixer.update(dt); sync(); }, play(clip, once, speed = 1) { mixer.stopAllAction(); const a = mixer.clipAction(clip); a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat); a.clampWhenFinished = true; a.timeScale = speed; a.reset().play(); return a; } };
 }
 const image = src => new Promise(ok => { if (!src) return ok(null); const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
-const shirtTex = draw => tex(512, 512, g => { g.fillStyle = '#c8102e'; g.fillRect(0, 0, 512, 512); g.fillStyle = '#fff'; g.fillRect(0, 0, 14, 512); g.fillRect(498, 0, 14, 512); g.textAlign = 'center'; draw(g); });
+const shirtTex = draw => tex(512, 512, g => { g.textAlign = 'center'; draw(g); });
 
 // ───── اللعب ─────
 let player, keeper, clips, kickClip, contact = .7, streak = 0, state = 'wait', t = 0, shot, swipe, side = 0, prev = new V();
-const spot = new V(0, .11, 0), hud = () => $('hud').textContent = `⚽ ${streak}   🏆 ${Week.best}`;
+const spot = new V(0, .11, 0), hud = () => { $('score').textContent = streak; $('best').textContent = Week.best; $('news').className = ''; $('news').textContent = 'ركلات الترجيح'; };
+const news = (text, cls) => { $('news').textContent = text; $('news').className = cls; };
 function reset() {
   state = 'aim'; t = 0; ball.position.copy(spot); net.position.z = GZ - 1.6;
-  player.play(kickClip, true); player.mixer.update(0); player.mixer.timeScale = 0;
+  player.play(kickClip, true); player.update(0); player.mixer.timeScale = 0;
   keeper.play(clips.idle); keeper.root.position.set(0, 0, GZ + .25); keeper.root.rotation.z = 0; keeper.root.scale.x = 1; side = 0;
-  cam.position.set(1.1, 2.2, 5.4); cam.lookAt(0, .9, -6); hud();
+  cam.position.set(0, 2.7, 6.6); cam.lookAt(0, .8, -7); ball.material.depthTest = false; ball.renderOrder = 5; hud();
 }
 function shoot(target, power, curve) {
-  state = 'run'; t = 0; player.mixer.timeScale = 1;
+  state = 'run'; t = 0; ball.material.depthTest = true; player.mixer.timeScale = 1;
   shot = { target, curve, T: 1.05 - .6 * power };
 }
 function dive() {
@@ -101,7 +139,7 @@ function dive() {
 function finish(goal, why) {
   state = 'done'; t = 0;
   if (goal) { streak++; Week.earn(1); Week.score(streak); }
-  hud(); $('hud').textContent += goal ? '   جووول!' : '   ' + why;
+  $('score').textContent = streak; $('best').textContent = Week.best; goal ? news('GooooooooooooooL!', 'goal') : news(why, 'miss');
   shot.goal = goal;
 }
 function over() {
@@ -132,7 +170,8 @@ const clock = new THREE.Clock(), part = new V();
 function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(clock.getDelta(), .05); t += dt;
-  player.mixer.update(dt); keeper.mixer.update(dt);
+  player.update(dt); keeper.update(dt);
+  time.value += dt; cheer.value += ((state === 'done' && shot.goal ? 1 : 0) - cheer.value) * dt * 4;
   if (state === 'run' && t >= contact) { state = 'fly'; t = 0; dive(); }
   if (state === 'fly' || (state === 'done' && shot.goal !== undefined)) {
     const k = Math.min(t / .5, 1);
@@ -163,8 +202,8 @@ function frame() {
 (async () => {
   await Week.enter({ key: 'tue', day: 'Tuesday', dayName: 'الثلاثاء' });
   try {
-    const [me, ...g] = await Promise.all([Week.player(), ...['kick', 'idle', 'miss', 'block', 'block2', 'scoop'].map(load)]);
-    const [kick, idle, miss, block, block2, scoop] = g; kickClip = kick.animations[0];
+    const [me, ...g] = await Promise.all([Week.player(), ...['player', 'kick', 'idle', 'miss', 'block', 'block2', 'scoop'].map(load)]);
+    const [model, kick, idle, miss, block, block2, scoop] = g; kickClip = kick.animations[0];
     clips = { idle: idle.animations[0], miss: miss.animations[0], block: block.animations[0], block2: block2.animations[0], scoop: scoop.animations[0] };
     const [avatar, logo] = await Promise.all([image(me.avatar), image('/icon.png')]);
     const back = shirtTex(c => { c.fillStyle = '#fff'; c.font = 'bold 56px system-ui'; c.fillText(me.name, 256, 120, 300); c.font = '900 230px system-ui'; c.fillText(me.rank, 256, 350, 300); });
@@ -174,13 +213,13 @@ function frame() {
       if (avatar) c.drawImage(avatar, 288, 78, 104, 104); else { c.fillStyle = '#c8102e'; c.font = 'bold 64px system-ui'; c.fillText([...me.name][0] || '⚽', 340, 152); }
       c.restore();
     });
-    player = dress(kick, { shirt: '#c8102e', short: '#f2f2f2', sock: '#c8102e', front, back });
-    keeper = dress(idle, { shirt: '#ffd000', short: '#161616', sock: '#ffd000', gloves: true });
+    player = dress(kick, model.scene, { shirt: '#c8102e', short: '#f2f2f2', sock: '#c8102e', front, back });
+    keeper = dress(idle, model.scene, { shirt: '#ffd000', short: '#161616', sock: '#ffd000', front: new THREE.Texture(), back: new THREE.Texture() });
     // لحظة لمس الكرة = أسرع حركة لقدم قريبة من الأرض
     player.root.rotation.y = Math.PI; player.play(kickClip, true);
     const last = {}, now = new V(), foot = new V(); let best = 0;
     for (let s = 0; s <= kickClip.duration; s += 1 / 60) {
-      player.mixer.setTime(s); player.root.updateMatrixWorld(true);
+      player.mixer.setTime(s); player.sync(); player.root.updateMatrixWorld(true);
       for (const n of ['LeftToeBase', 'RightToeBase']) {
         player.b[n].getWorldPosition(now);
         if (last[n] && now.y < .4) { const speed = last[n].z - now.z; if (speed > best) { best = speed; contact = s; foot.copy(now); } }
