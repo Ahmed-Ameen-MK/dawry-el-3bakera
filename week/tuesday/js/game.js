@@ -118,7 +118,7 @@ function placeBall(g) {
 // ───── اللاعبين: مجسم حقيقي يتبع حركات Mixamo ─────
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), done = {};
 // الوزن = حجم الملف بالكيلوبايت، عشان النسبة تمشي مع التحميل الفعلي
-const SIZES = { player: 1839, kick: 62, idle: 126, miss: 84, block: 85, block2: 82, scoop: 91, ball: 333, stadium: 5044, celebrate: 633 };
+const SIZES = { player: 1839, kick: 62, idle: 126, miss: 84, block: 85, block2: 82, scoop: 91, ball: 333, stadium: 5044, celebrate: 661 };
 const FILES = Object.keys(SIZES), TOTAL = Object.values(SIZES).reduce((x, y) => x + y, 0);
 let pct = 0;
 const show = (pc, text) => { pct = Math.max(pct, Math.round(pc)); $('bar').style.width = pct + '%'; $('pc').textContent = pct + '%'; if (text) $('step').textContent = text; };
@@ -187,19 +187,34 @@ function dress(anim, model, kit) {
 const image = src => new Promise(ok => { if (!src) return ok(null); const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
 const shirtTex = draw => tex(512, 512, g => { g.textAlign = 'center'; draw(g); });
 
+// ───── الأصوات ─────
+const audio = new (window.AudioContext || window.webkitAudioContext)(), sounds = {};
+// [الملف، الصوت، تكرار] — صوت الجماهير واطي
+for (const [name, volume, loop] of [['crowd', .12, true], ['kick', 1], ['post', .9]])
+  fetch(`assets/${name}.mp3`).then(r => r.arrayBuffer()).then(b => audio.decodeAudioData(b)).then(buffer => {
+    const gain = audio.createGain(); gain.gain.value = volume; gain.connect(audio.destination);
+    sounds[name] = { buffer, gain, loop }; if (loop) sound(name);
+  }).catch(e => console.warn('sound', name, e));
+function sound(name) {
+  const x = sounds[name]; if (!x || (!x.loop && audio.state !== 'running')) return;
+  const src = audio.createBufferSource(); src.buffer = x.buffer; src.loop = !!x.loop; src.connect(x.gain); src.start();
+}
+// المتصفح مش بيشغّل صوت غير بعد لمسة من اللاعب
+for (const ev of ['pointerdown', 'touchend', 'keydown']) addEventListener(ev, () => audio.state !== 'running' && audio.resume(), true);
+document.addEventListener('visibilitychange', () => document.hidden ? audio.suspend() : audio.resume());
+
 // ───── اللعب ─────
 let player, keeper, clips, kickClip, contact = .7, streak = 0, state = 'wait', t = 0, shot, swipe, side = 0, prev = new V();
-const spot = new V(0, .11, 0), hud = () => { $('score').textContent = streak; $('best').textContent = Week.best; $('news').className = ''; $('news').textContent = 'ركلات الترجيح'; };
+const spot = new V(0, .11, 0), hud = () => { $('score').textContent = streak; $('best').textContent = Week.best; $('news').className = ''; $('news').textContent = ''; };
 const news = (text, cls) => { $('news').textContent = text; $('news').className = cls; };
 function reset() {
   state = 'aim'; t = 0; player.root.position.copy(home); player.root.rotation.y = Math.PI; ball.position.copy(spot); net.position.z = GZ - 1.6;
-  player.play(kickClip, true); player.update(0); player.mixer.timeScale = 0;
+  player.play(celeb.idle); player.update(0);
   keeper.play(clips.idle); keeper.root.position.set(0, 0, GZ + .25); keeper.root.rotation.z = 0; keeper.root.scale.x = 1; keeper.root.rotation.y = 0; side = 0;
-  cam.position.set(0, 2.7, 6.6); cam.lookAt(0, .8, -7); ball.material.depthTest = false; ballMats.forEach(m => m.depthTest = false); ball.renderOrder = 5; hud(); startJuggle();
+  cam.position.set(0, 2.7, 6.6); cam.lookAt(0, .8, -7); ball.material.depthTest = false; ballMats.forEach(m => m.depthTest = false); ball.renderOrder = 5; hud();
 }
 function shoot(target, power, curve) {
-  if (juggling) stopJuggle();
-  state = 'run'; t = 0; ball.material.depthTest = true; ballMats.forEach(m => m.depthTest = true); player.mixer.timeScale = 1;
+  state = 'run'; t = 0; ball.material.depthTest = true; ballMats.forEach(m => m.depthTest = true); player.mixer.timeScale = 1; player.fade(kickClip, .2, true);
   shot = { target, curve, T: 1.05 - .6 * power };
 }
 function dive() {
@@ -250,51 +265,11 @@ function celebrateFrame(dt) {
   if (ct >= (ending === 'lay' ? 5.8 : 7)) reset();
 }
 
-// ───── تنطيط الكرة قبل ما تلمس الشاشة ─────
-let juggling = false, jug, touches = [];
-const JUG_TURN = Math.PI / 2, jugHome = new V(), bp = new V();
-// بنقرا الحركة مرة واحدة ونعرف امتى كل قدم بترفع الكرة
-function learnJuggle() {
-  player.root.position.set(0, 0, 0); player.root.rotation.y = 0; player.play(celeb.juggle);
-  const d = celeb.juggle.duration, N = Math.round(d * 60), toes = ['LeftToeBase', 'RightToeBase'].map(() => []);
-  for (let i = 0; i < N; i++) {
-    player.mixer.setTime(i / 60); player.sync(); player.root.updateMatrixWorld(true);
-    ['LeftToeBase', 'RightToeBase'].forEach((n, f) => toes[f].push(player.b[n].getWorldPosition(new V())));
-  }
-  touches = [];
-  for (const a of toes) {
-    const low = Math.min(...a.map(v => v.y)), high = Math.max(...a.map(v => v.y));
-    if (high - low < .08) continue;
-    a.forEach((v, i) => { const near = k => a[(i + k + N) % N].y; if (v.y > low + (high - low) * .6 && [-6, -5, -4, -3, -2, -1].every(k => v.y >= near(k)) && [1, 2, 3, 4, 5, 6].every(k => v.y > near(k))) touches.push({ t: i / 60, p: v.clone().add(new V(0, .13, .05)) }); });
-  }
-  if (!touches.length) touches = [{ t: 0, p: new V(0, .45, .35) }];
-  touches.sort((a, b) => a.t - b.t);
-  const mid = touches.reduce((s, c) => s.add(c.p), new V()).divideScalar(touches.length).applyAxisAngle(new V(0, 1, 0), JUG_TURN);
-  jugHome.set(spot.x - mid.x, 0, spot.z - mid.z);
-}
-function startJuggle() {
-  juggling = true; player.root.position.copy(jugHome); player.root.rotation.y = JUG_TURN;
-  jug = player.play(celeb.juggle); player.mixer.timeScale = 1;
-  ball.material.depthTest = true; ballMats.forEach(m => m.depthTest = true);
-}
-function stopJuggle() {
-  juggling = false; player.root.position.copy(home); player.root.rotation.y = Math.PI;
-  player.play(kickClip, true); player.update(0); player.mixer.timeScale = 0; ball.position.copy(spot);
-  ball.material.depthTest = false; ballMats.forEach(m => m.depthTest = false);
-}
-function juggleBall(dt) {
-  const d = celeb.juggle.duration, now = jug.time % d, n = touches.length;
-  let i = n - 1; while (i >= 0 && touches[i].t > now) i--;
-  const a = touches[(i + n) % n], b = touches[(i + 1) % n], span = (b.t - a.t + d) % d || d, u = ((now - a.t + d) % d) / span;
-  bp.lerpVectors(a.p, b.p, u); bp.y += Math.min(1.2 * span * span, .7) * 4 * u * (1 - u);
-  ball.position.copy(player.root.localToWorld(bp)); ball.rotation.x -= dt * 5;
-}
-
 // ───── السحب من الكرة: الاتجاه = التصويب، والسرعة = القوة ─────
 const at = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * 1344 / r.width, y: (e.clientY - r.top) * 756 / r.height, t: e.timeStamp }; };
 const onScreen = p => { const v = p.clone().project(cam); return { x: (v.x + 1) * 672, y: (1 - v.y) * 378 }; };
 cv.onpointerdown = e => { if (state === 'celebrate') { if (ct > .5) reset(); return; } if (state !== 'aim') return; const p = at(e); const near = v => { const o = onScreen(v); return Math.hypot(p.x - o.x, p.y - o.y) < 90; };
-  let hit = near(ball.position); if (juggling) { stopJuggle(); hit ||= near(spot); } if (hit) { swipe = [p]; cv.setPointerCapture(e.pointerId); } };
+  if (near(ball.position)) { swipe = [p]; cv.setPointerCapture(e.pointerId); } };
 cv.onpointermove = e => swipe && swipe.push(at(e));
 cv.onpointercancel = () => swipe = null;
 cv.onpointerup = e => {
@@ -358,12 +333,11 @@ function frame() {
   player.update(dt); keeper.update(dt);
   if (state === 'intro') intro();
   time.value += dt; cheer.value += (((state === 'done' || state === 'celebrate') && shot.goal ? 1 : 0) - cheer.value) * dt * 4;
-  if (state === 'run' && t >= contact) { state = 'fly'; t = 0; dive(); }
+  if (state === 'run' && t >= contact) { state = 'fly'; t = 0; dive(); sound('kick'); }
   if (state === 'fly' || (state === 'done' && shot.goal !== undefined)) {
     const k = Math.min(t / .5, 1);
     if (state === 'fly') { keeper.root.position.x = side * 2.3 * k; keeper.root.position.y = side ? Math.sin(k * 2.4) * .45 : 0; keeper.root.rotation.z = -side * k * .9; }
   }
-  if (juggling && (state === 'aim' || state === 'intro')) juggleBall(dt);
   if ((state === 'done' || state === 'celebrate') && shot.goal && (state === 'celebrate' || t > .55)) faceForward(dt);
   if (state === 'fly') {
     const u = t / shot.T, { target: g, T } = shot; prev.copy(ball.position);
@@ -373,7 +347,10 @@ function frame() {
     else if (u >= 1) {
       const x = Math.abs(g.x), y = g.y;
       if (x < GW - .15 && y < GH - .14) finish(true);
-      else finish(false, x < GW + .18 && y < GH + .18 ? 'في العارضة والقائم!' : 'برا المرمى!');
+      else {
+        const post = x < GW + .18 && y < GH + .18; if (post) sound('post');
+        finish(false, post ? 'في العارضة والقائم!' : 'برا المرمى!');
+      }
     }
     if (state === 'done') shot.v = ball.position.clone().sub(prev).divideScalar(dt || .016);
   } else if (state === 'done' || state === 'celebrate') {
@@ -393,6 +370,7 @@ function frame() {
   try {
     $('load').hidden = false; show(0, 'بنحمّل الستاد واللاعبين…');
     const [me, anims, ...g] = await Promise.all([Week.player(), loadCelebrate(), ...FILES.filter(f => f !== 'celebrate').map(load)]);
+    $('pname').textContent = me.name;
     celeb = anims;
     const [model, kick, idle, miss, block, block2, scoop, ballGlb, stadium] = g;
     show(92, 'بنركّب الستاد…'); await paintNow();
@@ -420,7 +398,6 @@ function frame() {
       }
     }
     player.root.position.set(-foot.x, 0, -foot.z + .14); home.copy(player.root.position);
-    learnJuggle();
     show(96, 'بنجهّز أرض الملعب…'); await paintNow();
     startIntro(); await R.compileAsync(S, cam); R.render(S, cam); // تجهيز الشيدرز قبل الاستعراض عشان ما يقطعش
     show(100, 'يلا بينا'); await new Promise(ok => setTimeout(ok, 300));
