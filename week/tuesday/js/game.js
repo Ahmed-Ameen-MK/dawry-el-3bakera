@@ -203,18 +203,70 @@ function sound(name) {
 for (const ev of ['pointerdown', 'touchend', 'keydown']) addEventListener(ev, () => audio.state !== 'running' && audio.resume(), true);
 document.addEventListener('visibilitychange', () => document.hidden ? audio.suspend() : audio.resume());
 
+// ───── تعليق المباراة (assets/commentary1) ─────
+const LINES = { open: ['open1', 'open2'], first: ['first'], before: ['before1'], goal: ['goal1', 'goal2'], save: ['save1', 'save2'], miss: ['miss'], post: ['miss'], replay: ['replay'] };
+const voice = {}; let talking = null;
+const loadVoices = () => Promise.all([...new Set(Object.values(LINES).flat())].map(n =>
+  fetch(`assets/commentary1/${n}.mp3`).then(r => r.arrayBuffer()).then(b => audio.decodeAudioData(b)).then(b => voice[n] = b).catch(e => console.warn('sound', n, e))));
+const duck = v => sounds.crowd && sounds.crowd.gain.gain.setTargetAtTime(v, audio.currentTime, .2);
+function hush() { if (talking) { talking.onended = null; talking.stop(); talking = null; } duck(.12); }
+// بيختار مقطع عشوائي من النوع المطلوب، والمقطع الجديد بيوقف اللي قبله
+function say(kind) {
+  hush(); const pool = LINES[kind].filter(n => voice[n]); if (!pool.length || audio.state !== 'running') return 0;
+  const src = audio.createBufferSource(); src.buffer = voice[pool[Math.random() * pool.length | 0]]; src.connect(audio.destination);
+  src.onended = () => { talking = null; duck(.12); }; duck(.06); src.start(); talking = src; return src.buffer.duration;
+}
+
+// ───── الإعادة: بنسجّل الركلة ونعرضها تاني بسرعة عادية ثم بطيئة ─────
+let tape = [], nodes = [], clockRec = 0, replay = null;
+function record(dt) {
+  clockRec += dt; const data = new Float32Array(nodes.length * 10);
+  nodes.forEach((o, i) => { o.position.toArray(data, i * 10); o.quaternion.toArray(data, i * 10 + 3); o.scale.toArray(data, i * 10 + 7); });
+  tape.push({ at: clockRec, data, state });
+}
+function pose(data) {
+  nodes.forEach((o, i) => { o.position.fromArray(data, i * 10); o.quaternion.fromArray(data, i * 10 + 3); o.scale.fromArray(data, i * 10 + 7); });
+}
+// زوايا الكاميرا: [مكانها، ومدى متابعتها للكرة]
+const ANGLES = [[[9, 2.2, -4], 1], [[-7, 1, -8.5], 1], [[2.4, 2.4, GZ - 4.6], .7], [[5, 7.5, 1], .8], [[-1.6, .7, 2.6], 1]];
+function startReplay() {
+  if (tape.length < 2) return endReplay();
+  const i = Math.random() * ANGLES.length | 0, j = (i + 1 + (Math.random() * (ANGLES.length - 1) | 0)) % ANGLES.length;
+  const kickAt = (tape.find(f => f.state === 'fly') || tape[0]).at;
+  replay = { passes: [{ angle: i, speed: 1, from: tape[0].at, label: 'إعادة' }, { angle: j, speed: .35, from: Math.max(tape[0].at, kickAt - .3), label: 'إعادة بطيئة' }], n: 0, at: tape[0].at, kickAt };
+  state = 'replay'; $('hud').hidden = true; $('cine').hidden = false; say('replay'); startPass();
+}
+function startPass() {
+  const p = replay.passes[replay.n]; replay.at = p.from; $('cap').textContent = p.label;
+  pose(tape[0].data); gaze.copy(ball.position);
+}
+function replayFrame(dt) {
+  const p = replay.passes[replay.n], before = replay.at; replay.at += dt * p.speed;
+  if (before <= replay.kickAt && replay.at > replay.kickAt) sound('kick');
+  const f = tape.find(f => f.at >= replay.at);
+  if (!f) { if (++replay.n < replay.passes.length) return startPass(); return endReplay(); }
+  pose(f.data);
+  const [pos, follow] = ANGLES[p.angle];
+  cam.position.fromArray(pos); want.set(0, 1, GZ).lerp(ball.position, follow); gaze.lerp(want, 1 - Math.exp(-dt * 10)); cam.lookAt(gaze);
+  $('fade').style.opacity = Math.max(0, 1 - (replay.at - p.from) / p.speed / .25);
+}
+function endReplay() {
+  const goal = shot.goal; replay = null; tape = []; $('cine').hidden = true; $('hud').hidden = false;
+  reset(); if (!goal) over();
+}
+
 // ───── اللعب ─────
 let player, keeper, clips, kickClip, contact = .7, streak = 0, state = 'wait', t = 0, shot, swipe, side = 0, prev = new V();
 const spot = new V(0, .11, 0), hud = () => { $('score').textContent = streak; $('best').textContent = Week.best; $('news').className = ''; $('news').textContent = ''; };
 const news = (text, cls) => { $('news').textContent = text; $('news').className = cls; };
 function reset() {
-  state = 'aim'; t = 0; player.root.position.copy(home); player.root.rotation.y = Math.PI; ball.position.copy(spot); net.position.z = GZ - 1.6;
+  state = 'aim'; t = 0; player.root.position.copy(home); player.root.rotation.set(0, Math.PI, 0); ball.position.copy(spot); net.position.z = GZ - 1.6;
   player.play(celeb.idle); player.update(0);
-  keeper.play(clips.idle); keeper.root.position.set(0, 0, GZ + .25); keeper.root.rotation.z = 0; keeper.root.scale.x = 1; keeper.root.rotation.y = 0; side = 0;
+  keeper.play(clips.idle); keeper.root.position.set(0, 0, GZ + .25); keeper.root.rotation.set(0, 0, 0); keeper.root.scale.x = 1; side = 0;
   cam.position.set(0, 2.7, 6.6); cam.lookAt(0, .8, -7); ball.material.depthTest = false; ballMats.forEach(m => m.depthTest = false); ball.renderOrder = 5; hud();
 }
 function shoot(target, power, curve) {
-  state = 'run'; t = 0; ball.material.depthTest = true; ballMats.forEach(m => m.depthTest = true); player.mixer.timeScale = 1; player.fade(kickClip, .2, true);
+  state = 'run'; t = 0; tape = []; clockRec = 0; say('before'); record(0); ball.material.depthTest = true; ballMats.forEach(m => m.depthTest = true); player.mixer.timeScale = 1; player.fade(kickClip, .2, true);
   shot = { target, curve, T: 1.05 - .6 * power };
 }
 function dive() {
@@ -227,12 +279,12 @@ function finish(goal, why) {
   state = 'done'; t = 0;
   if (goal) { streak++; Week.earn(1); Week.score(streak); }
   $('score').textContent = streak; $('best').textContent = Week.best; goal ? news('GooooooooooooooL!', 'goal') : news(why, 'miss');
-  shot.goal = goal;
+  shot.goal = goal; say(goal ? 'goal' : why === 'الحارس صدها!' ? 'save' : why.includes('العارضة') ? 'post' : 'miss');
 }
 function over() {
   state = 'over'; $('txt').textContent = `انتهى الدور — سلسلتك ${streak}`;
   const again = document.createElement('button'); again.textContent = 'العب من جديد';
-  again.onclick = () => { streak = 0; $('msg').hidden = true; reset(); };
+  again.onclick = () => { streak = 0; $('msg').hidden = true; reset(); say('first'); };
   $('btns').replaceChildren(again); $('msg').hidden = false;
 }
 
@@ -262,13 +314,13 @@ function celebrateFrame(dt) {
   want.copy(p).addScaledVector(RUN, dist); want.y = height;
   cam.position.lerp(want, 1 - Math.exp(-dt * (end ? 2 : 3)));
   want.copy(p).setY(aim); gaze.lerp(want, 1 - Math.exp(-dt * 6)); cam.lookAt(gaze);
-  if (ct >= (ending === 'lay' ? 5.8 : 7)) reset();
+  if (ct >= (ending === 'lay' ? 5.8 : 7)) startReplay();
 }
 
 // ───── السحب من الكرة: الاتجاه = التصويب، والسرعة = القوة ─────
 const at = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * 1344 / r.width, y: (e.clientY - r.top) * 756 / r.height, t: e.timeStamp }; };
 const onScreen = p => { const v = p.clone().project(cam); return { x: (v.x + 1) * 672, y: (1 - v.y) * 378 }; };
-cv.onpointerdown = e => { if (state === 'celebrate') { if (ct > .5) reset(); return; } if (state !== 'aim') return; const p = at(e); const near = v => { const o = onScreen(v); return Math.hypot(p.x - o.x, p.y - o.y) < 90; };
+cv.onpointerdown = e => { if (state === 'celebrate') { if (ct > .5) startReplay(); return; } if (state !== 'aim') return; const p = at(e); const near = v => { const o = onScreen(v); return Math.hypot(p.x - o.x, p.y - o.y) < 90; };
   if (near(ball.position)) { swipe = [p]; cv.setPointerCapture(e.pointerId); } };
 cv.onpointermove = e => swipe && swipe.push(at(e));
 cv.onpointercancel = () => swipe = null;
@@ -293,8 +345,9 @@ const SHOTS = [
   [3, 'دورك تسدد', curve([-3.4, 1.5, -3], [-4.2, 2, 3], [0, 2.7, 6.6]), v3(0, 1, .6), v3(0, .8, -7)],
 ];
 const INTRO = SHOTS.reduce((a, s) => a + s[0], 0), look = new V();
+let pace = 1;
 function intro() {
-  let u = t, i = 0;
+  let u = t / pace, i = 0;
   while (i < SHOTS.length - 1 && u > SHOTS[i][0]) u -= SHOTS[i++][0];
   const [dur, title, path, a, b] = SHOTS[i], k = THREE.MathUtils.smoothstep(u / dur, 0, 1);
   path.getPoint(k, cam.position); cam.lookAt(look.lerpVectors(a, b, k));
@@ -302,7 +355,7 @@ function intro() {
   // إظلام خفيف بين اللقطات
   $('fade').style.opacity = Math.max(0, 1 - u / .25, i < SHOTS.length - 1 ? 1 - (dur - u) / .25 : 0);
   cheer.value = i === 1 ? 1 : cheer.value;
-  if (t >= INTRO) endIntro();
+  if (t >= INTRO * pace) endIntro();
 }
 function startIntro() {
   reset(); state = 'intro'; t = 0;
@@ -313,10 +366,10 @@ function endIntro() {
   if (state !== 'intro') return;
   $('cine').hidden = true; $('hud').hidden = false; reset();
   $('txt').textContent = 'اسحب بسرعة من الكرة ناحية المكان اللي عايز تسدد فيه. ضياع ركلة واحدة ينهي الدور';
-  const go = document.createElement('button'); go.textContent = 'ابدأ'; go.onclick = () => $('msg').hidden = true;
+  const go = document.createElement('button'); go.textContent = 'ابدأ'; go.onclick = () => { $('msg').hidden = true; say('first'); };
   $('btns').replaceChildren(go); $('msg').hidden = false;
 }
-$('skip').onclick = endIntro;
+$('skip').onclick = () => { if (state === 'replay') { hush(); endReplay(); } else { hush(); endIntro(); } };
 // بعد الجول: الحارس يقوم من ميلته ويلف وشه لقدام بدل العارضة
 const lSh = new V(), rSh = new V();
 function faceForward(dt) {
@@ -330,9 +383,9 @@ const clock = new THREE.Clock(), part = new V();
 function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(clock.getDelta(), .05); t += dt;
-  player.update(dt); keeper.update(dt);
+  if (state !== 'replay') { player.update(dt); keeper.update(dt); }
   if (state === 'intro') intro();
-  time.value += dt; cheer.value += (((state === 'done' || state === 'celebrate') && shot.goal ? 1 : 0) - cheer.value) * dt * 4;
+  time.value += dt; cheer.value += (((['done', 'celebrate', 'replay'].includes(state) && shot.goal) ? 1 : 0) - cheer.value) * dt * 4;
   if (state === 'run' && t >= contact) { state = 'fly'; t = 0; dive(); sound('kick'); }
   if (state === 'fly' || (state === 'done' && shot.goal !== undefined)) {
     const k = Math.min(t / .5, 1);
@@ -359,9 +412,11 @@ function frame() {
     if (shot.goal && ball.position.z < GZ - 1.5) { ball.position.z = GZ - 1.5; v.multiplyScalar(.15); net.position.z = GZ - 1.95; }
     if (!shot.goal && ball.position.z < GZ && v.z < 0 && Math.abs(ball.position.x) < GW + .2) v.z *= -.35;
     net.position.z += (GZ - 1.6 - net.position.z) * dt * 5;
-    if (state === 'done') { if (shot.goal) { if (t > .8) celebrate(); } else if (t > 2) over(); }
+    if (state === 'done') { if (shot.goal) { if (t > .8) celebrate(); } else if (t > 1.5) startReplay(); }
     if (state === 'celebrate') celebrateFrame(dt);
   }
+  if (state === 'run' || state === 'fly' || state === 'done') record(dt);
+  if (state === 'replay') replayFrame(dt);
   R.render(S, cam);
 }
 
@@ -369,7 +424,9 @@ function frame() {
   await Week.enter({ key: 'tue', day: 'Tuesday', dayName: 'الثلاثاء' });
   try {
     $('load').hidden = false; show(0, 'بنحمّل الستاد واللاعبين…');
+    const voices = loadVoices();
     const [me, anims, ...g] = await Promise.all([Week.player(), loadCelebrate(), ...FILES.filter(f => f !== 'celebrate').map(load)]);
+    await voices;
     $('pname').textContent = me.name;
     celeb = anims;
     const [model, kick, idle, miss, block, block2, scoop, ballGlb, stadium] = g;
@@ -398,9 +455,18 @@ function frame() {
       }
     }
     player.root.position.set(-foot.x, 0, -foot.z + .14); home.copy(player.root.position);
+    for (const who of [player, keeper]) who.root.traverse(o => nodes.push(o));
+    nodes.push(ball, net);
     show(96, 'بنجهّز أرض الملعب…'); await paintNow();
     startIntro(); await R.compileAsync(S, cam); R.render(S, cam); // تجهيز الشيدرز قبل الاستعراض عشان ما يقطعش
     show(100, 'يلا بينا'); await new Promise(ok => setTimeout(ok, 300));
-    $('load').hidden = true; clock.getDelta(); frame();
+    $('load').hidden = true;
+    // لو الصوت لسه مقفول، محتاجين لمسة قبل الافتتاحية
+    if (audio.state !== 'running') await new Promise(ok => {
+      $('txt').textContent = 'الستاد جاهز!'; const go = document.createElement('button'); go.textContent = 'ابدأ المباراة';
+      go.onclick = async () => { await audio.resume().catch(() => {}); $('msg').hidden = true; ok(); };
+      $('btns').replaceChildren(go); $('msg').hidden = false;
+    });
+    pace = Math.max(1, say('open') / INTRO); clock.getDelta(); frame();
       } catch (e) { console.error(e); $('load').hidden = true; $('txt').textContent = 'تعذّر تحميل اللعبة، أعد تحميل الصفحة'; $('msg').hidden = false; }
 })();
