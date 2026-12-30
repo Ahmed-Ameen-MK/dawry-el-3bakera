@@ -9,10 +9,22 @@
 #cine .bar.top{inset:0 0 auto;height:8%}
 #cap{font-size:clamp(16px,2.4vw,28px)}
 #skip{pointer-events:auto;cursor:pointer;background:none;color:#fff;border:2px solid #ffc53d;border-radius:8px;padding:6px 18px;font:bold 15px system-ui}.track{width:60%;height:12px;border-radius:9px;background:#fff3;overflow:hidden}#bar{width:0;height:100%;background:#ffc53d;transition:width .2s}#load small{opacity:.7;direction:ltr}
-#hud{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:min(440px,80%);background:#071a3eee;border:2px solid #ffc53d;border-radius:12px;color:#fff;font:bold 18px system-ui;text-align:center;overflow:hidden;pointer-events:none}
-#hud .row{display:flex;justify-content:space-around;align-items:center;padding:4px}#score{font-size:36px;color:#ffc53d}
-#news{padding:4px;background:#0b3d91;white-space:nowrap;direction:ltr}
-#news.goal{background:#ffc53d;color:#8b0000;font-size:28px;animation:goal .5s ease-in-out infinite alternate}
+#hud{position:absolute;inset:0;container-type:inline-size;pointer-events:none;color:#fff;font-family:system-ui;font-weight:800}
+#channel{position:absolute;top:1.5cqw;right:1.5cqw;width:22cqw}
+#score-board{--u:1cqw;position:absolute;top:calc(var(--u)*1.5);left:calc(var(--u)*1.5);direction:ltr;width:calc(var(--u)*48);display:grid;grid-template-columns:1.25fr 1fr;column-gap:calc(var(--u)*.8);justify-items:stretch;font-size:calc(var(--u)*2);line-height:1}
+#league{grid-column:1/-1;justify-self:center;background:#1c2a3a;border:1px solid #5b7796;border-bottom:0;border-radius:calc(var(--u)*.8) calc(var(--u)*.8) 0 0;padding:calc(var(--u)*.4) calc(var(--u)*2);font-size:calc(var(--u)*1.3)}
+.panel{display:flex;align-items:center;justify-content:space-between;gap:calc(var(--u)*.6);height:calc(var(--u)*5.6);padding:0 calc(var(--u)*1);border-radius:calc(var(--u)*.9);border:calc(var(--u)*.22) solid;min-width:0;box-shadow:0 calc(var(--u)*.4) calc(var(--u)*1) #0008,inset 0 0 calc(var(--u)*1.2) #fff2}
+.me{background:linear-gradient(#2c4257,#101c2a);border-color:#8fb4d8}
+.top{background:linear-gradient(#5c4322,#2a1c0b);border-color:#e0b765;padding-inline:calc(var(--u)*1.4)}
+.panel img{height:calc(var(--u)*4.6)}
+.who{flex:1;display:flex;justify-content:center;gap:calc(var(--u)*.5);min-width:0;white-space:nowrap}
+#pname{overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext}
+#score{font-size:calc(var(--u)*2.8)}
+#best{min-width:calc(var(--u)*4.4);text-align:center;font-size:calc(var(--u)*2.7);color:#ffe08a;border:calc(var(--u)*.18) solid #e0b765;border-radius:calc(var(--u)*.7);padding:calc(var(--u)*.6) calc(var(--u)*.5)}
+@container (max-width:520px){#score-board{--u:1.35cqw}}
+#news{position:absolute;bottom:3cqw;left:50%;translate:-50% 0;padding:.6cqw 2cqw;border-radius:.8cqw;white-space:nowrap;direction:ltr;font-size:2.4cqw}
+#news:empty{display:none}
+#news.goal{background:#ffc53d;color:#8b0000;font-size:3.6cqw;animation:goal .5s ease-in-out infinite alternate}
 #news.miss{background:#a3122a;direction:rtl}
 @keyframes goal{from{transform:scale(.85);letter-spacing:0}to{transform:scale(1.08);letter-spacing:3px}}</style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script></head><body>
@@ -28,7 +40,13 @@
     <canvas id="c" width="1344" height="756"></canvas>
     <div id="load" hidden><h2>⚽ ركلات الترجيح</h2><div class="track" dir="ltr"><div id="bar"></div></div><b id="pc">0%</b><span id="step" aria-live="polite"></span><small>Stadium: “Soccer Stadium” by nermin (Sketchfab) — CC BY 4.0</small></div>
     <div id="cine" hidden><div id="fade"></div><div class="bar top"></div><div class="bar"><b id="cap"></b><button id="skip" type="button">تخطي</button></div></div>
-    <div id="hud"><div class="row"><span>السلسلة</span><b id="score">0</b><span>الأفضل <b id="best">0</b></span></div><div id="news" aria-live="polite"></div></div>
+    <div id="hud">
+      <div id="score-board"><div id="league">SOCCER LEAGUE</div>
+        <div class="panel me"><img src="assets/crest.webp" alt=""><span class="who"><span id="pname">USER NAME</span><span>:</span></span><b id="score">0</b></div>
+        <div class="panel top"><span class="who">HIGH SCORE</span><b id="best">0</b></div></div>
+      <img id="channel" src="assets/channel.webp" alt="دوري العباقرة">
+      <div id="news" aria-live="polite"></div>
+    </div>
     <div class="overlay" id="msg" hidden><p id="txt"></p><div id="btns"></div></div>
     <div class="overlay" id="gate"><p id="gate-text">جاري التحميل…</p><div id="gate-btns"></div></div>
   </main>
