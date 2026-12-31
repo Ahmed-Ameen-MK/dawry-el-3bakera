@@ -9,7 +9,7 @@ button:active{transform:scale(.97)}
 [hidden]{display:none!important}
 
 .screen{position:fixed;inset:0;display:none;background:radial-gradient(circle at 30% 20%,#1b2a63 0,var(--bg) 60%);
-  padding:env(safe-area-inset-top) max(env(safe-area-inset-right),env(safe-area-inset-left)) env(safe-area-inset-bottom)}
+  padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 .screen.on{display:flex;animation:fade .35s ease}
 @keyframes fade{from{opacity:0}}
 
@@ -19,6 +19,8 @@ button:active{transform:scale(.97)}
 @keyframes pop{from{transform:scale(.6);opacity:0}}
 .brand-logo{position:absolute;display:flex;align-items:center;gap:1.2rem;opacity:0;transform:scale(.92);transition:.5s}
 .brand-logo.show{opacity:1;transform:none}
+#logo-ameen.show{animation:breathe 5s ease-in-out infinite}
+@keyframes breathe{50%{transform:scale(1.05)}}
 .brand-logo svg{height:30vh}
 .brand-logo small{display:block;font-size:1.1rem;letter-spacing:.5em;color:#bbb}
 .brand-logo b{font-size:2.6rem;font-weight:900;white-space:nowrap}
@@ -107,6 +109,10 @@ button:active{transform:scale(.97)}
 .bottombar button{display:flex;align-items:center;justify-content:center;gap:.5rem;height:2.9rem;color:var(--muted);font-weight:700;border-top:.2rem solid transparent}
 .bottombar button.on{color:var(--gold);border-top-color:var(--gold);background:linear-gradient(rgba(255,198,26,.18),transparent)}
 
+.hud{padding-left:calc(.7rem + env(safe-area-inset-left));padding-right:calc(.7rem + env(safe-area-inset-right))}
+.bottombar{padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+#t-home.on,#t-rank.on{padding-left:calc(.7rem + env(safe-area-inset-left));padding-right:calc(.7rem + env(safe-area-inset-right))}
+
 /* النوافذ */
 .modal{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.7)}
 .modal.open{display:flex}
@@ -162,13 +168,30 @@ button:active{transform:scale(.97)}
 #rk-list .mine{outline:1px solid var(--gold)}
 #rk-list .empty{justify-content:center;color:var(--muted)}
 
-/* عارض الصفحات */
-#webview{position:fixed;inset:0;z-index:40;display:flex;background:#000}
-.rail-space{width:2.8rem;flex:none;background:#050816}
-.rail{width:2.8rem;flex:none;display:flex;flex-direction:column;align-items:center;gap:1rem;padding-top:.5rem;background:#050816;border-left:1px solid var(--line)}
-#web-title{writing-mode:vertical-rl;color:var(--muted);font-size:.85rem;font-weight:700}
-#web-holder{flex:1;min-width:0}
-#web-holder iframe{width:100%;height:100%;border:0;background:#fff}
+/* عارض الصفحات: بعرض الشاشة كاملاً */
+#webview{position:fixed;inset:0;z-index:40}
+#web-holder{width:100%;height:100%}
+#web-holder iframe{width:100%;height:100%;border:0;background:#fff;display:block}
+#web-holder iframe.loading,.tab iframe.loading{opacity:0}
+#web-home{position:absolute;left:calc(.4rem + env(safe-area-inset-left));top:calc(.4rem + env(safe-area-inset-top));width:2.2rem;height:2.2rem;border-radius:50%;background:rgba(5,8,22,.82);border:1px solid var(--line);color:var(--gold)}
+#webview.own #web-home{display:none}
+
+/* علامة التحميل */
+#loader{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.72);opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s}
+#loader.on{opacity:1;visibility:visible}
+#loader svg{width:min(62vh,62vw);height:min(62vh,62vw);fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 5px rgba(255,255,255,.55))}
+#loader .shape{opacity:0}
+#loader .shape *{stroke-dasharray:1;stroke-dashoffset:1}
+#loader.on .shape{animation:shape 7.2s linear infinite}
+#loader.on .shape *{animation:draw 7.2s ease-in-out infinite}
+#loader.on .s2,#loader.on .s2 *{animation-delay:3s}
+#loader.on .s3,#loader.on .s3 *{animation-delay:5.1s}
+@keyframes shape{0%{opacity:1;transform:scale(1)}36%{opacity:1}41.6%{opacity:0;transform:scale(1.08)}100%{opacity:0}}
+@keyframes draw{0%{stroke-dashoffset:1}14%,100%{stroke-dashoffset:0}}
+#loader .stars{transform-origin:100px 100px;opacity:0;stroke-width:1.8}
+#loader.on .stars{animation:orbit 2.6s linear infinite,appear .5s .7s forwards}
+@keyframes orbit{to{transform:rotate(1turn)}}
+@keyframes appear{to{opacity:1}}
 
 #toast{position:fixed;left:50%;bottom:3.6rem;transform:translateX(-50%);z-index:60;max-width:80%;padding:.5rem 1.2rem;border-radius:2rem;background:#000d;border:1px solid var(--line);font-size:.85rem;text-align:center;opacity:0;pointer-events:none;transition:.3s}
 #toast.show{opacity:1}

@@ -132,5 +132,15 @@
  "checkin.css",
  "common.css",
  "auth.html",
+ "match.html",
+ "xo.html",
+ "sudoku.html",
+ "kanji.html",
+ "game.css",
+ "game.js",
+ "match.css",
+ "xo.css",
+ "sudoku.css",
+ "kanji.css",
  "../js/app-return.js"
 ]

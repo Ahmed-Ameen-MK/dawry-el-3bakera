@@ -1,0 +1,42 @@
+/* ذاكرة الكانجي داخل التطبيق — فوق ../css/kanji-memory.css */
+.stage{height:100%;display:flex;flex-direction:column;justify-content:center;padding:.4rem 3.4rem}
+.user-pill{position:fixed;z-index:5;right:.5rem;top:.5rem;padding:.2rem}
+.user-pill>span,.user-pill-pts{display:none}
+#not-logged-in{margin:auto;padding:1.2rem}
+#start-screen{text-align:center;padding:0}
+.section-title{font-size:1.3rem;margin:0}.section-sub{margin:0 0 .4rem;font-size:.8rem}
+.level-msg{max-width:30rem;margin:0 auto .5rem;padding:.4rem .8rem;font-size:.8rem}
+.pts-info-box{display:none}
+#auto-diff-wrap{margin:0 auto .6rem}
+.diff-preview{padding:.5rem 1rem;background:var(--bg2)}
+.diff-preview .dp-icon{font-size:1.6rem;margin:0}.diff-preview h3{font-size:1rem;margin:0}.diff-preview p{margin:0;font-size:.8rem}
+.btn-start{margin:0 auto;padding:.5rem 2.4rem}
+
+/* المعلومات عمود جانبي والبطاقات تملأ الباقي */
+#game-area{padding:0;height:100%;display:flex;gap:.7rem}
+#game-area[style*="none"]{display:none!important}
+.game-meta{width:7rem;flex:none;display:flex;flex-direction:column;flex-wrap:nowrap;justify-content:center;gap:.3rem;margin:0}
+.meta-card{flex:none;min-width:0;padding:.3rem;text-align:center;background:var(--bg2)}
+.meta-card .mc-label{justify-content:center;font-size:.6rem;margin:0}.meta-card .mc-sub,#game-diff-badge{display:none}
+.meta-card .mc-value,.timer-display{font-size:1.15rem}
+.board-wrap{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;align-items:center;gap:.3rem;margin:0}
+.progress-wrap{width:100%;margin:0;flex:none}
+.memory-grid{flex:1;min-height:0;width:100%;display:grid;place-content:center;margin:0}
+.kanji-char{font-size:calc(var(--w) * .5)}
+.kanji-meaning{font-size:calc(var(--w) * .17);margin:0}
+.card-back{background:linear-gradient(150deg,#d6284b,#4a0717)}
+.card-back-logo{font-size:calc(var(--w) * .28)}
+.card-front{background:#fff}.card-front .kanji-char{color:#1d1d1f}.card-front .kanji-meaning{color:#555}
+.mem-card.matched .card-front{background:#d9f7e4}
+.mem-card.error-flash .card-front{background:#fde2e2}
+.game-controls{position:fixed;left:.4rem;bottom:.4rem;margin:0}
+.game-controls .ctrl-btn{width:2.3rem;height:2.3rem;padding:0;border-radius:50%;justify-content:center;font-size:0;background:var(--bg2);color:var(--red)}
+.game-controls .ctrl-btn i{font-size:1rem}
+.overlay{padding:.5rem}.overlay-box{max-height:100%;padding:.7rem 1.4rem;background:#10162b;border-color:var(--line)}
+.overlay-icon{font-size:2rem;margin:0}.overlay-title{font-size:1.4rem;margin:0}.overlay-sub{margin:0!important;font-size:.85rem}
+.pts-change{margin:.3rem 0;padding:.2rem 1rem}
+.overlay-btn{padding:.4rem;margin:.2rem 0 0}.overlay-btn.secondary{color:var(--ink2);background:var(--bg2)}
+#game-area[style*="block"]{display:flex!important}
+.user-pill{display:none!important}
+.game-controls{width:auto;max-width:none}
+.game-controls .ctrl-btn{flex:none;min-width:0}

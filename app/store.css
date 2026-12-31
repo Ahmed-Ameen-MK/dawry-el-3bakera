@@ -29,3 +29,10 @@
 .toast.show{opacity:1}
 #store-preloader{position:fixed;inset:0;display:grid;place-items:center;background:#0a1026;z-index:30}
 #store-preloader.hidden{display:none}
+
+/* نافذة التأكيد بالعرض: الصورة بجانب التفاصيل حتى لا يختفي زر الشراء في الشاشات القصيرة */
+.modal-box.confirm{width:min(30rem,94%);max-height:96%;display:grid;grid-template-columns:5rem minmax(0,1fr);column-gap:.8rem;row-gap:.2rem;align-content:center;padding:.6rem .8rem}
+.confirm .modal-img{grid-column:1;grid-row:1/4;align-self:center;width:5rem;height:5rem;max-height:30vh}
+.confirm .modal-title,.confirm .modal-sub,.confirm .modal-price{grid-column:2;line-height:1.5}
+.confirm .modal-actions{grid-column:1/-1;position:sticky;bottom:0;background:#10162b;padding-top:.3rem;margin-top:.3rem}
+.confirm .modal-actions button{min-height:2.2rem}

@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>XO</title>
+<script src="../js/guard.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<link rel="stylesheet" href="../css/xo.css">
+<link rel="stylesheet" href="game.css">
+<link rel="stylesheet" href="xo.css">
+</head>
+<body>
+<button class="home-btn" onclick="appHome()" aria-label="الرئيسية"><i class="fa-solid fa-house"></i></button>
+<!-- SCREEN: NOT LOGGED IN -->
+<div class="screen active" id="screen-noauth">
+  <div class="container">
+    <div class="not-logged">
+      <i class="fa-solid fa-lock"></i>
+      <h2>يجب تسجيل الدخول أولاً</h2>
+      <p>سجّل دخولك من الصفحة الرئيسية ثم ارجع هنا للعب</p>
+      <a href="/" class="btn-go-home">
+        <i class="fa-solid fa-house"></i> الصفحة الرئيسية
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- SCREEN: LOBBY -->
+<div class="screen" id="screen-lobby">
+  <div class="container">
+    <div class="lobby-hero">
+      <div class="xo-logo">
+        <span class="x">X</span><span class="sep"> </span><span class="o">O</span>
+      </div>
+      <div class="lobby-title">إكس أو مع أناس حقيقيين</div>
+      <div class="lobby-sub">تحدّى خصمك في لعبة إكس أو الكلاسيكية</div>
+    </div>
+
+    <div class="player-card" id="lobby-player-card">
+      <div class="player-avatar" id="lobby-avatar">?</div>
+      <div class="player-info">
+        <div class="player-name" id="lobby-name">—</div>
+        <div class="player-pts">
+          <i class="fa-solid fa-ranking-star" style="font-size:10px;margin-left:3px"></i> <span id="lobby-pts">0</span> نقطة صدارة
+          <span class="pts-sep">·</span>
+          <i class="fa-solid fa-coins" style="font-size:10px;margin-left:3px;color:var(--gold)"></i> <span id="lobby-coin">0</span> كوين
+        </div>
+      </div>
+    </div>
+
+    <button class="btn-search" id="btn-search" onclick="startSearch()">
+      <i class="fa-solid fa-magnifying-glass"></i>
+      ابحث عن خصم
+    </button>
+
+    <div class="rules-grid">
+      <div class="rule-item">
+        <i class="fa-solid fa-trophy"></i>
+        <div class="rule-title">الفوز بـ 3 جولات</div>
+        <div class="rule-sub">أول من يفوز بـ 3 جولات يفوز</div>
+      </div>
+      <div class="rule-item">
+        <i class="fa-solid fa-clock"></i>
+        <div class="rule-title">10 ثوانٍ للحركة</div>
+        <div class="rule-sub">كل حركة لها 10 ثوانٍ فقط</div>
+      </div>
+      <div class="rule-item">
+        <i class="fa-solid fa-ranking-star"></i>
+        <div class="rule-title">+3 نقاط و +10 كوين</div>
+        <div class="rule-sub">الفوز بالمباراة · الخسارة −2 نقطة</div>
+      </div>
+    </div>
+
+    <div class="lobby-history" id="lobby-history" style="display:none"></div>
+  </div>
+</div>
+
+<!-- SCREEN: SEARCHING -->
+<div class="screen" id="screen-searching">
+  <div class="container">
+    <div class="searching-wrap">
+      <div class="search-pulse">
+        <i class="fa-solid fa-magnifying-glass"></i>
+      </div>
+      <div class="searching-title" id="searching-title">جاري البحث عن خصم...</div>
+      <div class="searching-sub" id="searching-sub">ننتظر لاعباً آخر يبحث عن مباراة</div>
+      <div class="search-timer"><span id="search-sec">60</span> ثانية متبقية</div>
+      <div class="timer-bar"><div class="timer-fill" id="search-fill" style="width:100%"></div></div>
+      <button class="btn-cancel" onclick="cancelSearch()">
+        <i class="fa-solid fa-xmark"></i> إلغاء البحث
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- SCREEN: GAME -->
+<div class="screen" id="screen-game">
+  <div class="container">
+
+    <!-- Players scoreboard -->
+    <div class="game-header">
+      <!-- ME -->
+      <div class="player-score-card">
+        <div class="ps-avatar" id="g-my-avatar">?</div>
+        <div class="ps-name" id="g-my-name">أنا</div>
+        <div class="ps-role x" id="g-my-role">X</div>
+        <div class="ps-score x" id="g-my-score">0</div>
+      </div>
+
+      <!-- VS -->
+      <div class="vs-area">
+        <div class="vs-label">VS</div>
+        <div class="round-badge" id="g-round-badge">جولة 1</div>
+      </div>
+
+      <!-- OPP -->
+      <div class="player-score-card">
+        <div class="ps-avatar" id="g-opp-avatar">؟</div>
+        <div class="ps-name" id="g-opp-name">الخصم</div>
+        <div class="ps-role o" id="g-opp-role">O</div>
+        <div class="ps-score o" id="g-opp-score">0</div>
+      </div>
+    </div>
+
+    <!-- Turn bar -->
+    <div class="turn-bar">
+      <span class="turn-text my-turn" id="g-turn-text">
+        <i class="fa-solid fa-circle" style="font-size:8px;margin-left:4px"></i> دورك
+      </span>
+      <span class="turn-timer" id="g-turn-timer">10</span>
+    </div>
+
+    <div class="conn-line ok" id="g-conn"></div>
+
+    <!-- Board -->
+    <div class="board-wrap">
+      <div class="board" id="xo-board">
+        <div class="cell" id="cell-1" onclick="makeMove(1)"></div>
+        <div class="cell" id="cell-2" onclick="makeMove(2)"></div>
+        <div class="cell" id="cell-3" onclick="makeMove(3)"></div>
+        <div class="cell" id="cell-4" onclick="makeMove(4)"></div>
+        <div class="cell" id="cell-5" onclick="makeMove(5)"></div>
+        <div class="cell" id="cell-6" onclick="makeMove(6)"></div>
+        <div class="cell" id="cell-7" onclick="makeMove(7)"></div>
+        <div class="cell" id="cell-8" onclick="makeMove(8)"></div>
+        <div class="cell" id="cell-9" onclick="makeMove(9)"></div>
+      </div>
+    </div>
+
+    <!-- Round result -->
+    <div class="round-result" id="g-round-result" style="display:none"></div>
+
+    <!-- Opponent left -->
+    <div class="opp-left" id="g-opp-left" style="display:none">
+      <i class="fa-solid fa-person-walking-arrow-right"></i>
+      <h3 id="g-left-title">غادر الخصم المباراة</h3>
+      <p id="g-left-sub">فزت بسبب انسحاب الخصم</p>
+    </div>
+
+  </div>
+</div>
+
+<!-- RESULT SCREEN (نفس تصميم matches / chess) -->
+<div id="result-screen">
+  <div class="rs-header" id="rs-header">
+    <div class="rs-header-bg"><div class="rs-header-burst" id="rs-header-burst"></div></div>
+    <div class="rs-title" id="rs-title">النصر</div>
+    <div class="rs-sub" id="rs-reason"></div>
+  </div>
+  <div class="rs-body">
+    <div class="rs-card">
+      <div class="rs-card-label">العملات</div>
+      <div class="rs-card-value">
+        <img src="../coin.png" alt="" onerror="this.outerHTML='🪙'">
+        <span id="rs-coin-val">0</span>
+        <i id="rs-coin-arr" class="fa-solid fa-arrow-up rs-arr-up"></i>
+      </div>
+    </div>
+    <div class="rs-card">
+      <div class="rs-card-label">نقاط الصدارة</div>
+      <div class="rs-card-value">
+        <i class="fa-solid fa-ranking-star rs-icon"></i>
+        <span id="rs-level-val">0</span>
+        <i id="rs-level-arr" class="fa-solid fa-arrow-up rs-arr-up"></i>
+      </div>
+    </div>
+    <div class="rs-card">
+      <div class="rs-card-label">ترتيبك في الصدارة</div>
+      <div class="rs-lb-inner" id="rs-lb-content">
+        <div style="text-align:center;padding:14px;font-size:12px;color:rgba(255,255,255,0.4)">جاري التحميل...</div>
+      </div>
+    </div>
+  </div>
+  <div class="rs-footer">
+    <div id="res-note" class="rs-note hidden"></div>
+    <div class="rs-btns">
+      <button class="rs-continue-btn" onclick="goLobby()"><i class="fa-solid fa-arrow-left"></i> متابعة</button>
+      <button class="rs-continue-btn alt" onclick="playAgain()"><i class="fa-solid fa-rotate"></i> العب مجدداً</button>
+    </div>
+  </div>
+</div>
+
+<div id="xo-toast" class="xo-toast"></div>
+
+<script src="../js/core.js"></script>
+<script src="../js/xo-api.js"></script>
+<script src="../js/xo.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

@@ -4,6 +4,7 @@ const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const AUTH_DEEP_LINK = 'dawry3bakera://auth';   // لازم يطابق الـ intent-filter في تطبيق الأندرويد
 let booted = false, hudTimer = null;
+const AMEEN_MS = 15000;                          // مدة صفحة By Ahmed Ameen
 
 function show(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
@@ -17,14 +18,40 @@ function savedUser() {
   try { return JSON.parse(localStorage.getItem('genius_user') || 'null'); } catch (e) { return null; }
 }
 
+// ═════════ علامة التحميل ═════════
+let loadSeq = 0;
+async function withLoader(ready, min = 1800) {
+  const seq = ++loadSeq, el = $('loader');
+  el.classList.remove('on'); void el.getBoundingClientRect(); el.classList.add('on');
+  await Promise.all([sleep(min), Promise.race([ready, sleep(12000)])]);
+  if (seq === loadSeq) el.classList.remove('on');
+}
+function hideLoader() { loadSeq++; $('loader').classList.remove('on'); }
+
+// ينتظر تحميل الصفحة وشاشة التحميل الداخلية لها (المتجر / المباراة)
+function frameReady(frame, goHome) {
+  return new Promise(done => {
+    frame.classList.add('loading');
+    const reveal = () => { frame.classList.remove('loading'); done(); };
+    const wait = () => {
+      let busy = false;
+      try { busy = !!frame.contentDocument.querySelector('#store-preloader:not(.hidden), #match-loading:not(.hide)'); } catch (e) {}
+      if (busy && frame.isConnected) setTimeout(wait, 150); else reveal();
+    };
+    frame.onload = () => { dressFrame(frame, goHome); wait(); };
+    setTimeout(reveal, 12000);
+  });
+}
+
 // ═════════ الإقلاع ═════════
 async function boot() {
   AppCache.register();
+  const returning = location.hash.includes('access_token');   // رجوع من التسجيل: بدون إعادة المقدمة الطويلة
   await sleep(1000);                       // أيقونة التطبيق لثانية
   show('s-intro');
   await sleep(900);                        // شاشة سوداء ودائرة التحميل
   for (const id of ['logo-ameen', 'logo-egytech']) {
-    $(id).classList.add('show'); await sleep(1700);
+    $(id).classList.add('show'); await sleep(id === 'logo-ameen' && !returning ? AMEEN_MS : 1700);
     $(id).classList.remove('show'); await sleep(500);
   }
   booted = true;
@@ -90,6 +117,7 @@ async function enterApp() {
   await Promise.race([work, skipped]);
   clearTimeout(skipTimer); skip.hidden = true;
   openHome();
+  withLoader(refreshUser().catch(() => {}), 3200);
 }
 
 function openHome() {
@@ -101,7 +129,6 @@ function openHome() {
   });
   startTimeHeartbeat();
   startBlockWatch();
-  refreshUser();
   checkNewMessages();                       // من index-boot.js
   if (!hudTimer) hudTimer = setInterval(refreshUser, 10000);
 }
@@ -154,11 +181,12 @@ function openTab(name) {
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.id === 't-' + name));
   const frame = document.querySelector(`#t-${name} iframe`);
   if (frame) {                               // المتجر والتسجيل يُعاد تحميلهما لعرض أحدث رصيد
-    frame.onload = () => dressFrame(frame, () => openTab('home'));
+    const ready = frameReady(frame, () => openTab('home'));
     frame.src = frame.dataset.src;
-  }
+    withLoader(ready, 1400);
+  } else hideLoader();
   closeSheets();
-  if (name === 'rank') loadRanks();
+  if (name === 'rank') withLoader(loadRanks(), 1200);
   refreshUser();
 }
 document.querySelectorAll('.bottombar button').forEach(b => b.onclick = () => openTab(b.dataset.tab));
@@ -178,6 +206,8 @@ function dressFrame(frame, goHome) {
   style.textContent = '.topbar,.dc-header,.footer,.site-footer,.contact-fab,a.brand,a.ac-brand{display:none!important}';
   // الخصوصية ومن نحن داخل التبويب: بدون شريط الموقع العلوي
   if (frame.closest('.tab') && !path.startsWith('app/')) style.textContent += 'body>header,footer{display:none!important}';
+  // مكان لزر البيت حتى لا يغطي أزرار الشطرنج
+  style.textContent += '.cx-header{padding-left:3.2rem!important}';
   doc.head.appendChild(style);
 }
 
@@ -185,11 +215,13 @@ function openPage(url, title) {
   closeSheets();
   const frame = document.createElement('iframe');
   frame.title = title;
-  frame.onload = () => dressFrame(frame, () => closePage(false));
+  const ready = frameReady(frame, () => closePage(false));
   frame.src = url;
   $('web-holder').replaceChildren(frame);
-  $('web-title').textContent = title;
+  // صفحات التطبيق (بدون ../) فيها زر البيت الخاص بها
+  $('webview').classList.toggle('own', !url.startsWith('../'));
   $('webview').hidden = false;
+  withLoader(ready, url === 'match.html' ? 1000 : 1800);
   document.querySelectorAll('video').forEach(v => v.pause());
 }
 
@@ -200,6 +232,7 @@ function closePage(ask) {
   if (ask && inMatch && !confirm('المباراة شغالة، الخروج يحتسب انسحاباً. تخرج؟')) return;
   $('web-holder').replaceChildren();
   $('webview').hidden = true;
+  hideLoader();
   if ($('s-home').classList.contains('on')) {
     document.querySelectorAll('video[src]').forEach(v => v.play().catch(() => {}));
     refreshUser();
@@ -268,7 +301,7 @@ async function startOfflineMatch() {
 function goMatch(info) {
   searchUI(false);
   sessionStorage.setItem('genius_match', JSON.stringify({ ...info, ts: Date.now() }));
-  openPage('../match.html', 'المباراة');
+  openPage('match.html', 'المباراة');
 }
 window.addEventListener('pagehide', () => { if (searchRow) MxApi.cancelSearchKeepalive(searchRow); });
 

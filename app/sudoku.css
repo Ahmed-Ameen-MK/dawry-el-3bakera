@@ -1,0 +1,48 @@
+/* سودوكو داخل التطبيق — فوق ../css/sudoku.css */
+.stage{height:100%;display:flex;flex-direction:column;justify-content:center;padding:.4rem 3.4rem}
+.user-pill{position:fixed;z-index:5;right:.6rem;top:.5rem;padding:.2rem .7rem .2rem .2rem}
+.user-pill>span{display:none}
+#not-logged-in{margin:auto;padding:1.2rem}
+
+#start-screen{text-align:center}
+.section-title{font-size:1.3rem;margin:0}.section-sub{margin:0 0 .4rem;font-size:.8rem}
+.level-msg{max-width:30rem;margin:0 auto .4rem;padding:.4rem .8rem;background:var(--bg2);border-radius:var(--radius);font-size:.8rem}
+.pts-info-box{display:none}
+#auto-diff-card-wrap{margin:0 auto .6rem!important}
+.diff-card{padding:.5rem 1rem!important;background:var(--bg2);border:1px solid var(--blue);border-radius:var(--radius)}
+.diff-card .diff-icon{font-size:1.6rem!important;margin:0!important}.diff-card h3{font-size:1rem!important;margin:0!important}.diff-card p{margin:0!important;font-size:.8rem}
+.btn-start{margin:0 auto;padding:.5rem 2.4rem}
+
+/* اللوحة بطول الشاشة، والمعلومات والأرقام بجانبها */
+#game-area{padding:0;height:100%;--cell-size:min(calc((100vh - 1.4rem) / 9),calc(52vw / 9));direction:rtl}
+#game-area{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:1.2rem;align-content:center}
+#game-area[style*="none"]{display:none!important}
+.board-wrap{display:contents}
+.sudoku-board{grid-column:2;grid-row:1/4;align-self:center;background:var(--bg);border-color:var(--ink2);direction:ltr}
+.sudoku-cell{font-size:calc(var(--cell-size) * .5)}
+.sudoku-cell.highlighted{background:#1b2657}.sudoku-cell.same-num{background:#3a478f}.sudoku-cell.selected{background:#5946c9!important}
+.sudoku-cell.given{color:#fff}.sudoku-cell.user-filled{color:#8fd3ff}
+.cell-notes{padding:0}.note-num{font-size:calc(var(--cell-size) * .22);color:var(--ink3)}
+.game-meta{grid-column:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.3rem;margin:0 0 .5rem}
+.meta-card{min-width:0;padding:.3rem;text-align:center;background:var(--bg2)}
+.meta-card .mc-label{justify-content:center;font-size:.6rem;margin:0}.meta-card .mc-sub,#game-diff-badge{display:none}
+.meta-card .mc-value,.timer-display{font-size:1.1rem}
+.errors-display{display:flex;justify-content:center;gap:.25rem;padding:.3rem 0}
+.controls-row{grid-column:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.3rem;margin:0 0 .5rem;width:auto}
+.ctrl-btn{min-width:0;padding:.35rem .2rem;font-size:.75rem;background:var(--bg2);color:var(--ink2);justify-content:center}
+.ctrl-btn.active{background:var(--blue-light);border-color:var(--blue)}
+.numpad{grid-column:1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.3rem;width:auto;max-width:none;margin:0}
+.num-btn{width:auto;height:min(2.9rem,15vh);background:var(--bg2);color:#fff;border-color:var(--line);font-size:1.3rem}
+.overlay{padding:.5rem}.overlay-box{max-height:100%;padding:.7rem 1.4rem;background:#10162b;border-color:var(--line)}
+.overlay-icon{font-size:2rem;margin:0}.overlay-title{font-size:1.4rem;margin:0}.overlay-sub{margin:0!important;font-size:.85rem}
+.pts-change{margin:.3rem 0;padding:.2rem 1rem}
+.overlay-btn{padding:.4rem;margin:.2rem 0 0}.overlay-btn.secondary{color:var(--ink2);background:var(--bg2)}
+/* ملفات اللعبة تضبط display:block مباشرة على العنصر */
+#game-area[style*="block"]{display:grid!important}
+.sudoku-board{justify-self:center}
+.user-pill{display:none!important}
+#game-area{grid-template-rows:max-content max-content 1fr;align-items:start}
+.game-meta,.controls-row,.numpad{align-self:start;height:auto}
+.meta-card .mc-label i{display:none}
+.ctrl-btn{height:min(2.6rem,13vh)}
+.ctrl-btn{white-space:nowrap;font-size:.65rem;gap:.2rem}

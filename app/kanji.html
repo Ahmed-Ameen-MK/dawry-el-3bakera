@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>ذاكرة الكانجي</title>
+<script src="../js/guard.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<link rel="stylesheet" href="../css/kanji-memory.css">
+<link rel="stylesheet" href="game.css">
+<link rel="stylesheet" href="kanji.css">
+</head>
+<body>
+<button class="home-btn" onclick="appHome()" aria-label="الرئيسية"><i class="fa-solid fa-house"></i></button>
+    <div class="user-pill" id="user-pill" style="display:none">
+      <div class="user-pill-avatar" id="pill-avatar"></div>
+      <span id="pill-name"></span>
+      <div class="user-pill-pts">
+        <i class="fa-solid fa-ranking-star"></i>
+        <span id="pill-pts">0</span>
+      </div>
+    </div>
+<main class="stage">
+  <!-- NOT LOGGED IN -->
+  <div id="not-logged-in" style="display:none">
+    <i class="fa-solid fa-lock"></i>
+    <h2>سجّل دخولك أولاً</h2>
+    <p>تحتاج إلى حساب في دوري العباقرة للعب وكسب نقاط الصدارة</p>
+    <a href="/"><i class="fa-solid fa-arrow-right-to-bracket"></i> الذهاب لتسجيل الدخول</a>
+  </div>
+
+  <!-- START SCREEN -->
+  <div id="start-screen" style="display:none" class="anim">
+    <h2 class="section-title">مستواك المحدد تلقائياً</h2>
+    <p class="section-sub">نختار عدد البطاقات بناءً على نقاط صدارتك</p>
+
+    <div class="level-msg" id="level-msg"></div>
+
+    <div class="pts-info-box">
+      <i class="fa-solid fa-circle-info"></i>
+      <p>
+        <strong>نظام النقاط:</strong>
+        الفوز يمنحك <strong>+3 نقاط صدارة</strong> <i class="fa-solid fa-star" style="color:var(--gold)"></i>
+        والخسارة (انتهاء الوقت) تخصم <strong>-2 نقاط</strong>.
+        كلما ارتفع مستواك، زاد عدد البطاقات!
+      </p>
+    </div>
+
+    <div id="auto-diff-wrap"></div>
+
+    <button class="btn-start" onclick="startGame()">
+      <i class="fa-solid fa-play"></i> ابدأ اللعبة
+    </button>
+  </div>
+
+  <!-- GAME AREA -->
+  <div id="game-area" style="display:none" class="anim">
+    <div class="game-meta">
+      <div class="meta-card">
+        <div class="mc-label"><i class="fa-solid fa-clock"></i> الوقت المتبقي</div>
+        <div class="timer-display" id="timer-display">00:00</div>
+      </div>
+      <div class="meta-card">
+        <div class="mc-label"><i class="fa-solid fa-layer-group"></i> المستوى</div>
+        <div class="mc-value" id="game-diff-name">—</div>
+        <div id="game-diff-badge"></div>
+      </div>
+      <div class="meta-card">
+        <div class="mc-label"><i class="fa-solid fa-check-double"></i> الأزواج</div>
+        <div class="mc-value"><span id="matched-count">0</span> / <span id="total-pairs">0</span></div>
+      </div>
+      <div class="meta-card">
+        <div class="mc-label"><i class="fa-solid fa-ranking-star"></i> نقاطك</div>
+        <div class="mc-value" id="game-pts">0</div>
+        <div class="mc-sub">نقطة صدارة</div>
+      </div>
+    </div>
+
+    <div class="board-wrap">
+      <div class="progress-wrap">
+        <div class="progress-bar" id="progress-bar" style="width:0%"></div>
+      </div>
+      <div class="memory-grid" id="memory-grid"></div>
+      <div class="game-controls">
+        <button class="ctrl-btn danger-btn" onclick="confirmGiveUp()">
+          <i class="fa-solid fa-flag"></i> استسلام
+        </button>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<!-- WIN OVERLAY -->
+<div class="overlay" id="win-overlay">
+  <div class="overlay-box">
+    <div class="overlay-icon">🎌</div>
+    <div class="overlay-title">أحسنت!</div>
+    <div class="overlay-sub" id="win-sub">أكملت جميع الأزواج!</div>
+    <div class="pts-change gain" id="pts-win-display">
+      <i class="fa-solid fa-ranking-star"></i> +3 نقاط صدارة
+    </div>
+    <div class="overlay-sub" id="new-pts-display" style="margin-bottom:16px"></div>
+    <button class="overlay-btn" onclick="goToStart()">
+      <i class="fa-solid fa-rotate-right" style="margin-left:6px"></i> لعبة جديدة
+    </button>
+    <button class="overlay-btn secondary" onclick="goHome()">
+      <i class="fa-solid fa-home" style="margin-left:6px"></i> الرئيسية
+    </button>
+  </div>
+</div>
+
+<!-- LOSE OVERLAY -->
+<div class="overlay" id="lose-overlay">
+  <div class="overlay-box">
+    <div class="overlay-icon">⏰</div>
+    <div class="overlay-title">انتهت اللعبة</div>
+    <div class="overlay-sub" id="lose-sub">انتهى الوقت! لا تستسلم، حاول مجدداً.</div>
+    <div class="pts-change lose" id="pts-lose-display">
+      <i class="fa-solid fa-ranking-star"></i> -2 نقاط صدارة
+    </div>
+    <div class="overlay-sub" id="new-pts-lose-display" style="margin-bottom:16px"></div>
+    <button class="overlay-btn" onclick="goToStart()">
+      <i class="fa-solid fa-rotate-right" style="margin-left:6px"></i> حاول مجدداً
+    </button>
+    <button class="overlay-btn secondary" onclick="goHome()">
+      <i class="fa-solid fa-home" style="margin-left:6px"></i> الرئيسية
+    </button>
+  </div>
+</div>
+
+<script src="../js/kanji-memory.js"></script>
+<script src="game.js"></script>
+<script>
+// توزيع البطاقات لتملأ المساحة المتاحة بدون تمرير
+function fitCards() {
+  const grid = document.getElementById('memory-grid'), box = grid.parentElement;
+  const cards = grid.children, n = cards.length;
+  if (!n) return;
+  const gap = n > 24 ? 4 : 8, W = box.clientWidth, H = grid.clientHeight;
+  let cols = 1, w = 0;
+  for (let c = 2; c <= n; c++) {
+    const rows = Math.ceil(n / c), size = Math.min((W - gap * (c - 1)) / c, (H - gap * (rows - 1)) / rows * 0.75);
+    if (size > w) { w = size; cols = c; }
+  }
+  w = Math.floor(w);
+  grid.style.gap = gap + 'px';
+  grid.style.gridTemplateColumns = `repeat(${cols}, ${w}px)`;
+  grid.style.setProperty('--w', w + 'px');
+  for (const c of cards) c.style.width = w + 'px';
+}
+const baseBuild = buildCards;
+buildCards = diff => { baseBuild(diff); fitCards(); };
+addEventListener('resize', fitCards);
+</script>
+</body>
+</html>

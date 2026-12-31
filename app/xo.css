@@ -1,0 +1,35 @@
+/* XO داخل التطبيق — فوق ../css/xo.css */
+.container{max-width:none;height:100%;margin:0;padding:.5rem 3.4rem}
+.screen,.screen.active{padding:0;height:100%}
+.screen.active{display:block}
+.not-logged,.searching-wrap{padding:0;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.search-pulse{margin-bottom:1.4rem;width:4.5rem;height:4.5rem}
+.searching-sub{margin-bottom:.6rem}.timer-bar{width:12rem;margin-bottom:.8rem}
+
+#screen-lobby .container{display:grid;grid-template-columns:1fr 1.2fr;grid-template-rows:auto auto auto minmax(0,1fr);column-gap:1.2rem;align-content:center}
+.lobby-hero{grid-column:1;grid-row:1/5;align-self:center;margin:0}
+.xo-logo{font-size:5rem;margin:0}.lobby-title{font-size:1.2rem}.lobby-sub{font-size:.85rem}
+.player-card,.btn-search,.rules-grid,.lobby-history{grid-column:2}
+.player-card{padding:.6rem .8rem;margin:0 0 .6rem}
+.btn-search{padding:.7rem}
+.rules-grid{margin-top:.6rem;gap:.4rem;grid-template-columns:repeat(3,1fr)}
+.rule-item{padding:.4rem}.rule-item i{margin-bottom:.2rem}
+.lobby-history{margin-top:.6rem;min-height:0;overflow:hidden;padding:.4rem .7rem}
+.hist-row{padding:.2rem 0}.hist-row:nth-of-type(n+5){display:none}
+
+/* اللعبة: اللوحة بطول الشاشة والنتيجة بجانبها */
+#screen-game .container{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto auto minmax(0,1fr);column-gap:1.4rem;align-content:center}
+#screen-game .board-wrap{grid-column:2;grid-row:1/5;margin:0;align-self:center}
+.board{width:min(calc(100vh - 1.4rem),48vw);max-width:none;grid-template-rows:repeat(3,1fr);aspect-ratio:1;gap:.5rem}
+.cell{aspect-ratio:auto;min-height:0;font-size:min(16vh,3.6rem)}
+.game-header{grid-column:1;margin:0 0 .6rem}
+.player-score-card{min-width:5rem;gap:.15rem}.ps-score{font-size:2rem;line-height:1.1}
+.turn-bar{grid-column:1;margin:0 0 .5rem;padding:.4rem .8rem}
+.conn-line{grid-column:1;margin:0 0 .4rem}
+.round-result,.opp-left{grid-column:1;align-self:start;margin:0;padding:.4rem;min-height:0}
+.opp-left i{display:none!important}
+#result-screen{padding:0}.rs-header{padding:.6rem 0}.rs-title{font-size:2.6rem}
+.rs-body{flex-direction:row;padding:.6rem .8rem 0;overflow:hidden}.rs-footer{padding:.5rem;gap:.3rem}
+.rs-card,.rs-card:last-child{width:auto;flex:1;flex-direction:column;padding:.4rem;overflow:hidden}
+.rs-continue-btn{padding:.5rem 2rem}
+.rs-lb-row{padding:.2rem .5rem}

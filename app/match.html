@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>مباراة</title>
+<script src="../js/guard.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<link rel="stylesheet" href="../css/home.css">
+<link rel="stylesheet" href="../css/match.css">
+<link rel="stylesheet" href="../css/base.css">
+<link rel="stylesheet" href="../css/match-page.css">
+<link rel="stylesheet" href="../css/tokens.css">
+<link rel="stylesheet" href="game.css">
+<link rel="stylesheet" href="match.css">
+</head>
+<body class="match-body">
+<button class="home-btn" onclick="appHome()" aria-label="الرئيسية"><i class="fa-solid fa-house"></i></button>
+<!-- RESULT SCREEN -->
+<div id="result-screen">
+
+  <!-- شريط العنوان: الخلفية الملونة + الكلمة -->
+  <div class="rs-header" id="rs-header">
+    <div class="rs-header-bg">
+      <div class="rs-header-burst" id="rs-header-burst"></div>
+    </div>
+    <div class="rs-title" id="rs-title">النصر</div>
+  </div>
+
+  <!-- الأقسام الثلاثة -->
+  <div class="rs-body">
+
+    <!-- يمين: العملات -->
+    <div class="rs-card">
+      <div class="rs-card-label">العملات</div>
+      <div class="rs-card-value">
+        <img src="../coin.png" onerror="this.outerHTML='🪙'">
+        <span id="rs-coin-val">0</span>
+        <i id="rs-coin-arr" class="fa-solid fa-arrow-up rs-arr-up"></i>
+      </div>
+    </div>
+
+    <!-- وسط: نقاط الصدارة -->
+    <div class="rs-card">
+      <div class="rs-card-label">نقاط الصدارة</div>
+      <div class="rs-card-value">
+        <i class="fa-solid fa-ranking-star rs-icon"></i>
+        <span id="rs-level-val">0</span>
+        <i id="rs-level-arr" class="fa-solid fa-arrow-up rs-arr-up"></i>
+      </div>
+    </div>
+
+    <!-- يسار: لوحة الصدارة -->
+    <div class="rs-card">
+      <div class="rs-card-label">ترتيبك في الصدارة</div>
+      <div class="rs-lb-inner" id="rs-lb-content">
+        <div style="text-align:center;padding:14px;font-size:12px;color:rgba(255,255,255,0.4)">جاري التحميل...</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- footer: زر المتابعة -->
+  <div class="rs-footer">
+    <button class="rs-continue-btn" onclick="closeMatch()">
+      <i class="fa-solid fa-arrow-left"></i> متابعة
+    </button>
+  </div>
+
+</div>
+
+
+
+<main id="page-match">
+      <div class="vs-header">
+
+        <!-- wifi أنا (يمين) -->
+        <div class="vs-col-wifi">
+          <div id="my-wifi-indicator" class="wifi-indicator-pill"></div>
+        </div>
+
+        <!-- أنا: صورة + اسم + بلد -->
+        <div class="vs-col-player">
+          <div id="my-avatar-m" class="vs-player-avatar"></div>
+          <div style="min-width:0;overflow:hidden">
+            <div class="vs-player-name" id="my-name-m"></div>
+            <div class="vs-player-country" id="my-country-m"></div>
+          </div>
+        </div>
+
+        <!-- نقاطي -->
+        <div class="vs-col-pts">
+          <div class="vs-pts-num p-pts" id="my-pts-m">0</div>
+        </div>
+
+        <!-- VS + وقت المباراة -->
+        <div class="vs-col-mid">
+          <div class="vs-badge">VS</div>
+          <div class="match-timer-wrap">
+            <i class="fa-regular fa-clock"></i>
+            <span id="match-timer-display">00:00</span>
+          </div>
+        </div>
+
+        <!-- نقاط الخصم -->
+        <div class="vs-col-pts">
+          <div class="vs-pts-num p-pts" id="opp-pts-m">0</div>
+        </div>
+
+        <!-- الخصم: اسم + صورة (معكوس) -->
+        <div class="vs-col-player">
+          <div id="opp-avatar-m" class="vs-player-avatar"></div>
+          <div style="min-width:0;overflow:hidden;text-align:right">
+            <div class="vs-player-name" id="opp-name-m"></div>
+            <div class="vs-player-country" id="opp-country-m"></div>
+          </div>
+        </div>
+
+        <!-- wifi الخصم (يسار) -->
+        <div class="vs-col-wifi">
+          <div id="opp-wifi-indicator" class="wifi-indicator-pill"></div>
+        </div>
+
+      </div>
+
+      <div class="timer-bar-wrap">
+        <div class="timer-top">
+          <span class="timer-label"><i class="fa-regular fa-hourglass-half"></i> وقت السؤال</span>
+          <span id="q-timer-text">60</span>
+        </div>
+        <div class="timer-bar-bg">
+          <div class="timer-bar-fill" id="q-timer-bar" style="width:100%"></div>
+        </div>
+      </div>
+
+  <div class="play">
+      <div class="question-card">
+        <div class="q-num" id="q-num">السؤال 1</div>
+        <div class="q-text" id="q-text">جاري تحميل السؤال...</div>
+        <div class="options-grid" id="options-grid"></div>
+      </div>
+
+  <aside class="acts">
+    <button class="act" id="call-friend-btn" onclick="openCallFriend()"><i class="fa-solid fa-phone"></i><span>صديق</span></button>
+    <button class="act" id="exclusion-btn" onclick="useExclusion()"><i class="fa-solid fa-ban"></i><span>استبعاد</span> <span class="badge" id="exclusion-count-badge">0</span></button>
+    <button class="act" id="replace-btn" onclick="useReplace()"><i class="fa-solid fa-arrows-rotate"></i><span>استبدال</span> <span class="badge" id="replace-count-badge">0</span></button>
+    <button class="act" id="flip-btn" onclick="useFlip()"><i class="fa-solid fa-rotate"></i><span>قلب</span> <span class="badge" id="flip-count-badge">0</span></button>
+    <button class="act" id="chat-toggle" onclick="document.body.classList.toggle('chat-open');this.classList.remove('unread')"><i class="fa-solid fa-comment-dots"></i><span>دردشة</span></button>
+    <button class="act" id="forfeit-btn" onclick="confirmForfeit()"><i class="fa-solid fa-flag"></i><span>انسحاب</span></button>
+  </aside>
+  </div>
+  <div class="status-bar" id="match-status"></div>
+</main>
+
+<div id="call-friend-panel" style="display:none">
+  <div class="cf-head"><b><i class="fa-solid fa-users"></i> اختر صديقاً للمساعدة</b><button onclick="closeCallFriend()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
+  <div id="call-friend-list"></div>
+</div>
+      <div class="match-chat" id="match-chat" style="display:none">
+        <div class="match-chat-header">
+          <i class="fa-solid fa-comment-dots"></i>
+          رسائل المباراة
+          <button class="chat-x" onclick="document.body.classList.remove('chat-open')" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="chat-messages" id="chat-messages"></div>
+        <div class="chat-input-row">
+          <input type="text" id="chat-input" placeholder="اكتب رسالة لخصمك..." maxlength="100"
+            onkeydown="if(event.key==='Enter') sendChatMsg()">
+          <button class="btn-send" onclick="sendChatMsg()">
+            <i class="fa-solid fa-paper-plane"></i>
+          </button>
+        </div>
+      </div>
+
+<div class="match-loading" id="match-loading"><div class="search-ring"></div><div>جاري تجهيز المباراة…</div></div>
+
+<script src="../js/core.js"></script>
+<script src="../js/match-api.js"></script>
+<script src="../js/questions.js"></script>
+<script src="../js/match.js"></script>
+<script src="../js/match-boot.js"></script>
+<script src="game.js"></script>
+<script>
+  // تنبيه برسالة جديدة، ومنع ترك المباراة إلى متجر الموقع
+  new MutationObserver(() => { if (!document.body.classList.contains('chat-open')) document.getElementById('chat-toggle').classList.add('unread'); })
+    .observe(document.getElementById('chat-messages'), { childList: true });
+  document.addEventListener('click', e => {
+    if (e.target.closest('a[href="/store"]')) { e.preventDefault(); setStatus('المتجر متاح من الشاشة الرئيسية بعد المباراة', 'warn'); }
+  });
+</script>
+</body>
+</html>

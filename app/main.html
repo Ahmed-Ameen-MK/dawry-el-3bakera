@@ -109,9 +109,9 @@
         <em><span id="online-count">0</span> متصل الآن</em>
       </button>
       <button class="tile chess" onclick="openPage('../chess/chess.html','الشطرنج')"><video data-src="../backgrounds/chess.mp4" muted loop playsinline></video><i class="fa-solid fa-chess-knight art"></i><strong>الشطرنج</strong><small>أونلاين</small></button>
-      <button class="tile xo" onclick="openPage('../xo.html','XO')"><video data-src="../backgrounds/xo.mp4" muted loop playsinline></video><i class="fa-solid fa-hashtag art"></i><strong>إكس أوو</strong><small>متعدد اللاعبين</small></button>
-      <button class="tile sudoku" onclick="openPage('../sudoku.html','السودوكو')"><video data-src="../backgrounds/soduko.mp4" muted loop playsinline></video><i class="fa-solid fa-table-cells art"></i><strong>السودوكو</strong><small>بدون إنترنت</small></button>
-      <button class="tile kanji" onclick="openPage('../kanji-memory.html','ذاكرة الكانجي')"><video data-src="../backgrounds/kanji.mp4" muted loop playsinline></video><i class="fa-solid fa-brain art"></i><strong>ذاكرة الكانجي</strong><small>تحدّ الذاكرة</small></button>
+      <button class="tile xo" onclick="openPage('xo.html','XO')"><video data-src="../backgrounds/xo.mp4" muted loop playsinline></video><i class="fa-solid fa-hashtag art"></i><strong>إكس أوو</strong><small>متعدد اللاعبين</small></button>
+      <button class="tile sudoku" onclick="openPage('sudoku.html','السودوكو')"><video data-src="../backgrounds/soduko.mp4" muted loop playsinline></video><i class="fa-solid fa-table-cells art"></i><strong>السودوكو</strong><small>بدون إنترنت</small></button>
+      <button class="tile kanji" onclick="openPage('kanji.html','ذاكرة الكانجي')"><video data-src="../backgrounds/kanji.mp4" muted loop playsinline></video><i class="fa-solid fa-brain art"></i><strong>ذاكرة الكانجي</strong><small>تحدّ الذاكرة</small></button>
     </div>
 
     <div class="tab" id="t-event">
@@ -210,12 +210,35 @@
 
 <!-- صفحات الويب (الألعاب وغيرها) -->
 <div id="webview" hidden>
-  <div class="rail">
-    <button class="ibtn" onclick="closePage(true)" aria-label="رجوع"><i class="fa-solid fa-arrow-right"></i></button>
-    <span id="web-title"></span>
-  </div>
   <div id="web-holder"></div>
-  <div class="rail-space"></div>
+  <button id="web-home" onclick="closePage(true)" aria-label="الرئيسية"><i class="fa-solid fa-house"></i></button>
+</div>
+
+<!-- علامة التحميل داخل اللعبة: خطوط بيضاء فوق شاشة معتمة -->
+<div id="loader" role="status" aria-label="جاري التحميل">
+  <svg viewBox="0 0 200 200" aria-hidden="true">
+    <g class="shape s1">
+      <!-- المخ -->
+      <path pathLength="1" d="M100 84c-8-9-24-8-29 3-13-1-22 10-18 21-10 6-10 22 1 27-2 13 10 22 22 18 5 11 19 11 24 1z"/>
+      <path pathLength="1" d="M100 84c8-9 24-8 29 3 13-1 22 10 18 21 10 6 10 22-1 27 2 13-10 22-22 18-5 11-19 11-24 1z"/>
+      <path pathLength="1" d="M71 87c0 9 5 13 12 13M54 135c8 1 14-3 15-10M53 108c9-3 16 2 16 10M129 87c0 9-5 13-12 13M146 135c-8 1-14-3-15-10M147 108c-9-3-16 2-16 10M100 108c-9 0-14 6-12 14M100 132c9 0 14-5 13-12"/>
+      <!-- قبعة التخرج -->
+      <path pathLength="1" d="M100 40 154 60 100 80 46 60zM72 71v12c14 10 42 10 56 0V71M146 63v26l-5 12h10l-5-12"/>
+    </g>
+    <g class="shape s2">
+      <path pathLength="1" d="M72 56h56v30c0 20-12 32-28 32S72 106 72 86zM72 64H54c0 20 8 30 21 31M128 64h18c0 20-8 30-21 31M100 118v20M80 154h40l-6-16H86z"/>
+    </g>
+    <g class="shape s3">
+      <path pathLength="1" d="M80 80c0-13 9-21 21-21s21 8 21 20c0 17-21 16-21 36"/>
+      <circle pathLength="1" cx="101" cy="137" r="5"/>
+      <circle pathLength="1" cx="100" cy="100" r="58"/>
+    </g>
+    <g class="stars">
+      <path d="m100 8 3.5 8 8.5 1-6.5 5.5 2 8.500-7.500-4.500-7.500 4.500 2-8.500-6.500-5.500 8.500-1z"/>
+      <path d="m179.700 146 -.8 8.700 6.900 5.200 -8.500 1.900 -2.800 8.100 -4.500-7.400 -8.600-.2 5.700-6.500 -2.500-8.200 8 3.400z"/>
+      <path d="m20.300 146 7.100-5.100 -2.500-8.200 8 3.400 7.100-5 -.8 8.700 6.900 5.200 -8.500 1.900 -2.800 8.100 -4.500-7.400z"/>
+    </g>
+  </svg>
 </div>
 
 <div id="toast" role="status"></div>
