@@ -1,0 +1,58 @@
+/* قسم رمضان */
+.rm-home{max-width:1100px;margin:28px auto;padding:0 24px}
+.rm-card{border-radius:var(--radius);padding:28px 16px;text-align:center;color:#fff;background:radial-gradient(circle at 85% 15%,#ffd45e55,transparent 35%),linear-gradient(135deg,#0d1442,#3b1d73);box-shadow:var(--shadow-lg)}
+.rm-card h2{font:400 34px var(--font-display);color:#ffd45e}
+.rm-count{display:flex;direction:ltr;justify-content:center;gap:10px;margin-top:14px}
+.rm-count[hidden]{display:none}
+.rm-count span{display:flex;flex-direction:column;min-width:64px;padding:8px;border-radius:12px;background:#ffffff1c;border:1px solid #ffffff40}
+.rm-count b{font-size:24px;font-variant-numeric:tabular-nums}
+.rm-card a{display:inline-block;margin-top:16px;padding:10px 28px;border-radius:999px;font-weight:800;text-decoration:none;background:#3a3f63;color:#c5c9ee}
+.rm-card a[href]{background:linear-gradient(135deg,#ffd45e,#f0a020);color:#3d2400}
+
+/* الفوتر */
+.ftr{position:relative;overflow:hidden;margin-top:50px;color:#aeb6d6;background:radial-gradient(900px 420px at 50% 45%,#16214a,transparent 70%),#080d22;font-family:Cairo,sans-serif}
+.ftr a{color:inherit;text-decoration:none}
+.ftr-wave{display:block;width:100%;height:56px}
+.ftr-net{position:absolute;width:280px;opacity:.5;pointer-events:none}
+.ftr-net.tr{top:30px;right:-40px}.ftr-net.bl{bottom:20px;left:-40px}
+.ftr-in{position:relative;max-width:1180px;margin:0 auto;padding:20px 24px 28px}
+.ftr-top{display:flex;justify-content:space-between;align-items:center;gap:30px;flex-wrap:wrap}
+.ftr-news{width:460px;max-width:100%;padding:20px 22px;border-radius:20px;background:#ffffff0a;border:1px solid #ffffff2b;box-shadow:0 10px 30px #0006}
+.ftr-news h3,.ftr-cols h4{color:#fff;font-size:19px;font-weight:800}
+.ftr-news p{font-size:13px;margin:4px 0 14px}
+.ftr-form{display:flex;gap:12px}
+.ftr-form input{flex:1;min-width:0;padding:8px 14px;border-radius:10px;border:1px solid #ffffff38;background:#0c1430;color:#fff;font:14px Cairo,sans-serif}
+.ftr-form button{border:0;border-radius:10px;padding:8px 18px;cursor:pointer;font:800 14px Cairo,sans-serif;color:#101735;background:linear-gradient(90deg,#f5bd55,#a9e4ff);box-shadow:0 0 14px #7fd4ff66}
+.ftr-note{min-height:22px;margin-top:8px;font-size:13px;font-weight:700;color:#ffd45e}
+.ftr-brand{display:flex;align-items:center;gap:14px}
+.ftr-brand img{width:72px;height:72px;object-fit:contain}
+.ftr-brand b{display:block;color:#fff;font:400 30px var(--font-display);line-height:1.2}
+.ftr-brand small{display:block;direction:ltr;text-align:right;font-weight:700;color:#f5bd55}
+.ftr-brandbox p{margin-top:10px;font-size:14px}
+/* الخط الذهبي: وميض يتحرك من اليمين لليسار */
+.ftr-line{height:2px;margin:28px 0;border:0;background:linear-gradient(90deg,transparent 30%,#f5a623cc 50%,transparent 70%),#ffffff1f;background-size:200% 100%,auto;animation:ftr-glow 7s linear infinite}
+@keyframes ftr-glow{from{background-position:-50% 0,0 0}to{background-position:150% 0,0 0}}
+/* مع background-size:200% زيادة النسبة تحرك الوميض ناحية الشمال */
+.ftr-cols{display:grid;grid-template-columns:1.35fr 1fr 1fr 1fr;gap:30px}
+.ftr-cols h4{margin-bottom:12px}
+.ftr-cols ul{list-style:none}
+.ftr-cols li{margin-bottom:9px;font-size:14px}
+.ftr-cols li a:hover{color:#f5bd55}
+.ftr-get{width:250px;max-width:100%}
+.ftr-get>p{font-size:13px;margin-bottom:12px}
+.ftr-apps{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ftr .ftr-badge{display:flex;direction:ltr;align-items:center;justify-content:center;gap:8px;height:40px;border-radius:8px;background:#000;border:1px solid #ffffff73;color:#fff;line-height:1.1}
+.ftr-badge small{display:block;font-size:8px;text-transform:uppercase}
+.ftr-badge b{font-size:14px;white-space:nowrap}
+.ftr-badge i{font-size:22px}
+.ftr .ftr-apk{grid-column:1/-1;direction:rtl;background:#ffffff0d;font-size:14px;font-weight:700}
+.ftr-follow{margin:18px 0 10px;font-size:14px}
+.ftr-social{display:flex;direction:ltr;justify-content:space-between}
+.ftr .ftr-social>*{position:relative;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;border:0;color:#fff;font-size:17px;cursor:pointer}
+.ftr-social [data-tip]::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 9px);left:50%;translate:-50% 6px;padding:3px 10px;border-radius:8px;background:#fff;color:#101735;font:800 12px Cairo,sans-serif;white-space:nowrap;opacity:0;pointer-events:none;transition:.2s}
+.ftr-social [data-tip]::before{content:'';position:absolute;bottom:calc(100% + 3px);left:50%;translate:-50% 0;border:6px solid transparent;border-bottom:0;border-top-color:#fff;opacity:0;transition:.2s}
+.ftr-social [data-tip]:is(:hover,:focus)::after{opacity:1;translate:-50% 0}
+.ftr-social [data-tip]:is(:hover,:focus)::before{opacity:1}
+.ftr-bottom{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;font-size:14px}
+@media(max-width:900px){.ftr-cols{grid-template-columns:1fr 1fr}.ftr-get{grid-column:1/-1}.ftr-top{flex-direction:column-reverse}}
+@media(max-width:480px){.ftr-form{flex-direction:column}.ftr-bottom{justify-content:center;text-align:center}}
