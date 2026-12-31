@@ -210,9 +210,9 @@ const loadVoices = () => Promise.all([...new Set(Object.values(LINES).flat())].m
   fetch(`assets/commentary1/${n}.mp3`).then(r => r.arrayBuffer()).then(b => audio.decodeAudioData(b)).then(b => voice[n] = b).catch(e => console.warn('sound', n, e))));
 const duck = v => sounds.crowd && sounds.crowd.gain.gain.setTargetAtTime(v, audio.currentTime, .2);
 function hush() { if (talking) { talking.onended = null; talking.stop(); talking = null; } duck(.12); }
-// بيختار مقطع عشوائي من النوع المطلوب، والمقطع الجديد بيوقف اللي قبله
-function say(kind) {
-  hush(); const pool = LINES[kind].filter(n => voice[n]); if (!pool.length || audio.state !== 'running') return 0;
+// بيختار مقطع عشوائي من النوع (أو الأنواع) المطلوبة، والمقطع الجديد بيوقف اللي قبله
+function say(...kinds) {
+  hush(); const pool = kinds.flatMap(k => LINES[k]).filter(n => voice[n]); if (!pool.length || audio.state !== 'running') return 0;
   const src = audio.createBufferSource(); src.buffer = voice[pool[Math.random() * pool.length | 0]]; src.connect(audio.destination);
   src.onended = () => { talking = null; duck(.12); }; duck(.06); src.start(); talking = src; return src.buffer.duration;
 }
@@ -234,7 +234,9 @@ function startReplay() {
   const i = Math.random() * ANGLES.length | 0, j = (i + 1 + (Math.random() * (ANGLES.length - 1) | 0)) % ANGLES.length;
   const kickAt = (tape.find(f => f.state === 'fly') || tape[0]).at;
   replay = { passes: [{ angle: i, speed: 1, from: tape[0].at, label: 'إعادة' }, { angle: j, speed: .35, from: Math.max(tape[0].at, kickAt - .3), label: 'إعادة بطيئة' }], n: 0, at: tape[0].at, kickAt };
-  state = 'replay'; $('hud').hidden = true; $('cine').hidden = false; say('replay'); startPass();
+  state = 'replay'; $('hud').hidden = true; $('cine').hidden = false;
+  // تعليق النتيجة بيشتغل مع الإعادة: الجول يختار من تعليقات الجول والإعادة، وغيره من تعليقات نتيجته بس
+  shot.goal ? say('goal', 'replay') : say(shot.kind); startPass();
 }
 function startPass() {
   const p = replay.passes[replay.n]; replay.at = p.from; $('cap').textContent = p.label;
@@ -279,7 +281,8 @@ function finish(goal, why) {
   state = 'done'; t = 0;
   if (goal) { streak++; Week.earn(1); Week.score(streak); }
   $('score').textContent = streak; $('best').textContent = Week.best; goal ? news('GooooooooooooooL!', 'goal') : news(why, 'miss');
-  shot.goal = goal; say(goal ? 'goal' : why === 'الحارس صدها!' ? 'save' : why.includes('العارضة') ? 'post' : 'miss');
+  shot.goal = goal; shot.kind = goal ? 'goal' : why === 'الحارس صدها!' ? 'save' : why.includes('العارضة') ? 'post' : 'miss';
+  hush(); // مفيش تعليق على النتيجة غير لما الإعادة تبدأ
 }
 function over() {
   state = 'over'; $('txt').textContent = `انتهى الدور — سلسلتك ${streak}`;
