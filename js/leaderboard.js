@@ -102,3 +102,17 @@ function renderLeaderboard(data, highlight='') {
 loadLeaderboard();
 // تحديث كل 10 ثوانٍ لتحديث النقاط
 setInterval(loadLeaderboard, 10000);
+
+// نبضة الحضور: اللاعب المسجّل يظهر «متصل» وهو في صفحة المتصدرين (كل 5 ثوانٍ)
+function sendWebHeartbeat() {
+  let user = null;
+  try { user = JSON.parse(localStorage.getItem('genius_user') || 'null'); } catch (e) {}
+  if (!user || !user.id) return;
+  fetch(SB_URL + '/rest/v1/system?id=eq.' + encodeURIComponent(user.id), {
+    method: 'PATCH',
+    headers: Object.assign({ Prefer: 'return=minimal' }, Q_HEADERS),
+    body: JSON.stringify({ 'time-in-web': new Date().toISOString() })
+  }).catch(() => {});
+}
+sendWebHeartbeat();
+setInterval(sendWebHeartbeat, 5000);
