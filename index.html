@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="/css/index.css">
 <link rel="stylesheet" href="/css/tokens.css">
 <link rel="stylesheet" href="/css/week-games.css">
+<link rel="stylesheet" href="/css/site-footer.css">
 </head>
 <body>
 
@@ -309,6 +310,11 @@
 
 </main>
 
+<!-- قسم رمضان (يظهر تلقائياً) -->
+<section class="rm-home" id="ramadan-home" aria-label="رمضان" hidden>
+  <div class="rm-card"><h2 id="rm-title"></h2><p>فوازير ومسابقات وألعاب رمضانية</p><div class="rm-count" id="rm-count" role="timer"></div><a id="rm-link"></a></div>
+</section>
+
 <!-- DAILY SKILL GAMES -->
 <section class="week-games" id="week-games" aria-label="ألعاب المهارة اليومية">
   <h2><i class="fa-solid fa-dice"></i> ألعاب المهارة اليومية</h2>
@@ -451,20 +457,46 @@
 </div>
 
 
-<footer class="footer site-footer">
-  <div class="site-footer-inner">
-    <nav class="site-footer-links" aria-label="روابط الموقع">
-      <a href="/privacy-policy"><i class="fa-solid fa-shield-halved"></i> سياسة الخصوصية</a>
-      <a href="/aboutus"><i class="fa-solid fa-circle-info"></i> من نحن</a>
-      <a href="app/download.html" id="footer-app-btn" style="background:linear-gradient(#ffd850,#f4a900);color:#1a1200;font-weight:800;padding:8px 18px;border-radius:24px"><i class="fa-brands fa-android"></i> تطبيق الأندرويد</a>
-      <a href="https://t.me/ahmedameenmk" target="_blank" rel="noopener"><i class="fa-brands fa-telegram"></i> Telegram</a>
-    </nav>
-    <div class="site-footer-info">
-      <div class="site-footer-brand"><img src="/icon.png" alt="" width="36" height="36"><span>دوري العباقرة</span></div>
-      <p dir="ltr" class="dev">Copyright © 2026</p>
-      <p>جميع الحقوق محفوظة</p>
-      <p class="dev" dir="ltr">&lt; Developed by = " <a href="https://nafezly.com/service/71680?ref=69f507b3714b4">A.ameen</a> " /&gt;</p>
+<footer class="ftr site-footer">
+  <svg class="ftr-wave" viewBox="0 0 1344 56" preserveAspectRatio="none" aria-hidden="true">
+    <defs><linearGradient id="ftr-g" gradientUnits="userSpaceOnUse" x1="0" x2="1344" spreadMethod="repeat"><stop offset="0" stop-color="#8b7bff"/><stop offset=".3" stop-color="#ff9a2e"/><stop offset=".6" stop-color="#4db8ff"/><stop offset=".85" stop-color="#8ff2ff"/><stop offset="1" stop-color="#8b7bff"/><animateTransform attributeName="gradientTransform" type="translate" from="0 0" to="-1344 0" dur="14s" repeatCount="indefinite"/></linearGradient></defs>
+    <path d="M0 20C300 56 520 52 760 30S1150 2 1344 18" fill="none" stroke="url(#ftr-g)" stroke-width="10" opacity=".25"/>
+    <path d="M0 20C300 56 520 52 760 30S1150 2 1344 18" fill="none" stroke="url(#ftr-g)" stroke-width="3"/>
+  </svg>
+  <svg class="ftr-net tr" viewBox="0 0 200 160" aria-hidden="true" fill="none" stroke="#3fd0d8" stroke-width=".6"><path d="M20 40L70 25L110 60L170 35L190 90L130 110L110 60L60 90L20 40M60 90L90 140L130 110L175 145L190 90M70 25L60 90"/><path stroke-width="6" stroke-linecap="round" d="M20 40h0M70 25h0M110 60h0M170 35h0M190 90h0M130 110h0M60 90h0M90 140h0M175 145h0"/></svg><svg class="ftr-net bl" viewBox="0 0 200 160" aria-hidden="true" fill="none" stroke="#3fd0d8" stroke-width=".6"><path d="M20 40L70 25L110 60L170 35L190 90L130 110L110 60L60 90L20 40M60 90L90 140L130 110L175 145L190 90M70 25L60 90"/><path stroke-width="6" stroke-linecap="round" d="M20 40h0M70 25h0M110 60h0M170 35h0M190 90h0M130 110h0M60 90h0M90 140h0M175 145h0"/></svg>
+  <div class="ftr-in">
+    <div class="ftr-top">
+      <div class="ftr-news">
+        <h3>اشترك في النشرة البريدية</h3>
+        <p>كل أول من يعلم ببدء الجولات والتحديات الجديدة</p>
+        <form class="ftr-form" onsubmit="event.preventDefault();document.getElementById('ftr-note').textContent='غير متاح حالياً، سيتم إضافة الميزة قريباً'">
+          <input type="email" required placeholder="أدخل بريدك الإلكتروني" aria-label="البريد الإلكتروني">
+          <button type="submit">اشترك الآن</button>
+        </form>
+        <div class="ftr-note" id="ftr-note" role="status"></div>
+      </div>
+      <div class="ftr-brandbox">
+        <div class="ftr-brand"><div><b>دوري العباقرة</b><small>Dawry El-3bakera</small></div><img src="/icon.png" alt=""></div>
+        <p>المنصة العربية الأولى للألعاب الذهنية والمسابقات الثقافية</p>
+      </div>
     </div>
+    <div class="ftr-line"></div>
+    <div class="ftr-cols">
+      <div class="ftr-get">
+        <h4>حمل تطبيق دوري العباقرة</h4>
+        <p>استمتع باللعب والتحدي في أي وقت عبر هاتفك</p>
+        <div class="ftr-apps">
+          <a class="ftr-badge" href="/app/download"><i class="fa-brands fa-apple"></i><span><small>Download on the</small><b>App Store</b></span></a>
+          <a class="ftr-badge" href="/app/download"><svg width="20" height="22" viewBox="0 0 20 22" aria-hidden="true"><path fill="#00d2ff" d="M1 1l10 10L1 21z"/><path fill="#00e676" d="M1 1l14 8-4 2z"/><path fill="#ffc107" d="M15 9l4 2-4 2-4-2z"/><path fill="#ff3d44" d="M1 21l10-10 4 2z"/></svg><span><small>Get it on</small><b>Google Play</b></span></a>
+          <a class="ftr-badge ftr-apk" href="/app/dawry-el-3bakera.apk" download><i class="fa-solid fa-download" style="font-size:16px"></i> تحميل APK مباشر للأندرويد</a>
+        </div>
+        <div class="ftr-follow">تابعنا على</div>
+        <div class="ftr-social"><button type="button" data-tip="قريباً" aria-label="Facebook — قريباً" style="background:#1877f2"><i class="fa-brands fa-facebook-f"></i></button><button type="button" data-tip="قريباً" aria-label="X — قريباً" style="background:#000"><i class="fa-brands fa-x-twitter"></i></button><button type="button" data-tip="قريباً" aria-label="Instagram — قريباً" style="background:linear-gradient(45deg,#f9a825,#d6249f,#5851db)"><i class="fa-brands fa-instagram"></i></button><button type="button" data-tip="قريباً" aria-label="Discord — قريباً" style="background:#5865f2"><i class="fa-brands fa-discord"></i></button><button type="button" data-tip="قريباً" aria-label="YouTube — قريباً" style="background:#e00"><i class="fa-brands fa-youtube"></i></button><a href="https://t.me/ahmedameenmk" target="_blank" rel="noopener" aria-label="Telegram" style="background:#2aa3d9"><i class="fa-brands fa-telegram"></i></a></div>
+      </div>
+      <nav aria-label="روابط سريعة"><h4>روابط سريعة</h4><ul><li><a href="/">الرئيسية</a></li><li><a href="/leaderboard">لوحة المتصدرين</a></li><li><a href="/store">المتجر والهدايا</a></li><li><a href="/myaccount">حسابي الشخصي</a></li></ul></nav><nav aria-label="ألعاب وتحديات"><h4>ألعاب وتحديات</h4><ul><li><a href="#week-games">مباريات الأسبوع</a></li><li><a href="/chess/chess">الشطرنج</a></li><li><a href="/sudoku">سودوكو</a></li><li><a href="/xo">إكس أو</a></li><li><a href="/kanji-memory">ذاكرة الكانجي</a></li></ul></nav><nav aria-label="عن المنصة"><h4>عن المنصة</h4><ul><li><a href="/aboutus">من نحن</a></li><li><a href="/aboutus">كيف ألعب</a></li><li><a href="/privacy-policy">الشروط والأحكام</a></li><li><a href="/privacy-policy">سياسة الخصوصية</a></li><li><a href="#contact" onclick="event.preventDefault();event.stopPropagation();toggleContactFab()">اتصل بنا</a></li></ul></nav>
+    </div>
+    <div class="ftr-line"></div>
+    <div class="ftr-bottom"><span>جميع الحقوق محفوظة 2026 دوري العباقرة</span><span dir="ltr">&lt; Developed by = "<a href="https://nafezly.com/service/71680?ref=69f507b3714b4">A. Ameen MQ</a>" &gt;</span></div>
   </div>
 </footer>
 
@@ -544,7 +576,10 @@
 <script src="/week/suterday/playing-simulation.js"></script>
 <script src="/week/sunday/playing-simulation.js"></script>
 <script src="/week/monday/playing-simulation.js"></script>
+<script src="/week/tuesday/playing-simulation.js"></script>
 <script src="/week/device.js"></script>
 <script src="/js/week-games.js"></script>
+<script src="/events/ramadan/js/config.js"></script>
+<script src="/js/ramadan-section.js"></script>
 </body>
 </html>
