@@ -1,56 +1,82 @@
-// كل سطر: الأمر|المجموعة|كلمات مفتاحية|الرد|صفحة المقال
-const DATA=`login|الحساب|تسجيل دخول اسجل ادخل حساب جديد|أدخل بريدك في الصفحة الرئيسية، ويصلك رمز لإتمام الدخول.|sign-in
-code|الحساب|رمز كود لم يصل|راجع البريد غير المرغوب، وتأكد من العنوان، ثم اطلب رمزا جديدا بعد دقائق.|login-problems
-problems|الحساب|مشكلة دخول لا يعمل|حدّث المتصفح وجرّب شبكة أخرى.|login-problems
-delete|الحساب|حذف احذف امسح الغاء|راسلنا من بريد حسابك واطلب الحذف.|delete-account
-match|الألعاب|مباراه مباشره خصم اسئله|تواجه لاعبا آخر في أسئلة لها وقت محدد.|live-match
-helps|الألعاب|وسائل مساعده بطاقات|أربع وسائل: استبعاد، واستبدال، وقلب، واتصال بصديق.|lifelines
-exclude|الألعاب|استبعاد حذف اختيار|يحذف اختيارا خاطئا، حتى 3 مرات في السؤال.|lifelines
-swap|الألعاب|استبدال تغيير السؤال|يأتيك بسؤال آخر بدل الحالي.|lifelines
-flip|الألعاب|قلب للخصم|ينقل التحدي إلى خصمك.|lifelines
-friend|الألعاب|صديق اتصل|تختار شخصية من داخل اللعبة لتساعدك، ورأيها ليس مضمونا.|lifelines
-withdraw|الألعاب|انسحاب استسلام اخرج|المنسحب يعد خاسرا.|live-match
-chess|الألعاب|شطرنج كش مات|مباراة مباشرة، ولكل نقلة 60 ثانية.|chess
-draw|الألعاب|تعادل شطرنج جمود|بالاتفاق، أو الجمود، أو التكرار، أو عدم كفاية القطع، أو قاعدة الخمسين.|chess
-xo|الألعاب|xo اكس او|الفوز لمن يكسب 3 جولات، ولكل حركة 10 ثوان.|xo
-sudoku|الألعاب|سودوكو|لا يتكرر الرقم في صف أو عمود أو مربع.|sudoku
-memory|الألعاب|ذاكره بطاقات ازواج|اكتشف كل الأزواج قبل نفاد الوقت.|memory
-coins|النقاط|عملات كوين رصيد|العملات افتراضية وليست بمال حقيقي.|points
-points|النقاط|نقاط صداره|تتغير نقاط الصدارة بحسب نتائجك.|points
-rank|النقاط|ترتيب متصدرين|لوحة المتصدرين ترتب اللاعبين حسب نقاط الصدارة.|leaderboard
-terms|القوانين|شروط استخدام قوانين|التزم باللعب النظيف والأدب، ولا تنسخ المحتوى أو تخترق الموقع.|terms
-ban|القوانين|حظر محظور اتحظر بلوك|يحظر من خالف الشروط، أو غش، أو حاول سرقة المحتوى أو الاختراق، أو أساء في التعليقات.|terms
-cheat|القوانين|غش برامج خبيثه هكر|اكتشاف الغش أو البرمجيات الخبيثة ينتهي بالحظر النهائي.|terms
-appeal|القوانين|اعتراض فك رفع الحظر|راسلنا من بريد حسابك بالتفاصيل، ولا تنشئ حسابا آخر.|appeal
-age|القوانين|عمر سن اطفال|لا يوجد حد أدنى للعمر.|terms
-privacy|القوانين|خصوصيه بيانات معلومات|اقرأ ما نجمعه ولماذا.|privacy
-ads|القوانين|اعلانات كوكيز|قد تستخدم الإعلانات ملفات تعريف الارتباط.|privacy
-net|الدعم|اتصال نت انترنت تقطيع فصل|أوقف التنزيلات ولا تبدل الشبكة أثناء اللعب.|connection
-bug|الدعم|خطا خلل ثغره ابلاغ|أرسل الصفحة والوقت ونوع جهازك وصورة.|report-bug
-contact|الدعم|تواصل راسل ايميل بريد تيليجرام دعم|البريد ahmedameen992010@gmail.com أو تيليجرام @ahmedameenmk أو نموذج المراسلة.|
-time|الدعم|متى الرد وقت الانتظار|نرد خلال 1 إلى 72 ساعة.|
-about|الدعم|من نحن الموقع متى بدا|منصة عربية للمسابقات، بدأ تطويرها في يوليو 2026.|about
-howto|الدعم|كيف العب شرح|هذا شرح عام للألعاب.|how-to-play
-faq|الدعم|اسئله شائعه|أكثر ما يسأل عنه اللاعبون.|faq`.split('\n').map(l=>{const[c,g,k,a,p]=l.split('|');return{c,g,k:norm(k).split(' '),a,p}});
-const groups=[...new Set(DATA.map(d=>d.g))];
-const skip=new Set(['في','من','على','عن','ما','هل','انا','هو','كيف','ليه','ازاي','لماذا']);
-function match(q){const w=norm(q).replace(/[؟?!.،]/g,' ').split(/\s+/).filter(x=>x.length>1&&!skip.has(x)).map(x=>x.replace(/^ال/,''));
-return DATA.map(d=>({d,s:w.filter(x=>d.k.some(k=>k.replace(/^ال/,'')===x)).length})).filter(o=>o.s).sort((a,b)=>b.s-a.s).slice(0,3).map(o=>o.d)}
-const log=$('#log'),bar=document.createElement('div');bar.id='chips';log.after(bar);
-function say(text,page,me){const p=document.createElement('p');if(me)p.className='me';p.textContent=text;
-if(page){const a=document.createElement('a');a.href=page+'.html';a.textContent='\nاقرأ المقال';p.append(a)}log.append(p);log.scrollTop=log.scrollHeight}
-function chips(list){bar.replaceChildren(...list.map(c=>{const b=document.createElement('button');b.type='button';b.textContent=c;b.onclick=()=>run(c);return b}))}
-const home=()=>chips([...groups,'/all','/random']);
-async function run(v){say(v,'',true);let c=v.replace(/^\//,'').trim();const[first,...rest]=c.split(' ');home();
-if(['start','help','menu'].includes(c))return say('أهلا بك. اختر قسما من الأزرار، أو اكتب سؤالك.\n/all كل الأوامر\n/search كلمة: بحث في المقالات\n/random معلومة عشوائية\n/clear مسح المحادثة');
-if(c==='clear'){log.replaceChildren();return}
-if(c==='all')return say(groups.map(g=>g+':\n'+DATA.filter(d=>d.g===g).map(d=>'/'+d.c).join('  ')).join('\n\n'));
-if(c==='random'){const d=DATA[Math.random()*DATA.length|0];return say(d.a,d.p)}
-if(groups.includes(c)){chips([...DATA.filter(d=>d.g===c).map(d=>'/'+d.c),'/menu']);return say('اختر من قسم '+c)}
-const exact=DATA.find(d=>d.c===c.toLowerCase());if(exact)return say(exact.a,exact.p);
-if(first!=='search'){const m=match(c);if(m.length){say(m[0].a,m[0].p);if(m.length>1)chips([...m.slice(1).map(d=>'/'+d.c),'/menu']);return}}
-const r=await find(first==='search'?rest.join(' '):c);
-if(!r.length)return say('لم أفهم سؤالك. جرّب /all أو /contact.');
-say('مقالات قد تفيدك:');r.slice(0,5).forEach(x=>say(x.t,x.u.replace('.html','')))}
-$('#bot form').onsubmit=e=>{e.preventDefault();const i=e.target.elements.m,v=i.value.trim();i.value='';if(v)run(v)};
-run('/start');
+/* مساعد مركز المساعدة: يعمل داخل المتصفح ولا يرسل ما تكتبه إلى أي خادم */
+window.HelpBot=function(api){
+'use strict';
+var MAIL='ahmedameen992010@gmail.com',TG='https://t.me/ahmedameenmk',KEY='help_bot_v1';
+var title={};api.docs.forEach(function(d){title[d.u]=d.t});
+var fab=document.createElement('button');fab.className='fab';fab.textContent='المساعد \u2066/start\u2069';
+var box=document.createElement('section');box.className='bot';box.setAttribute('aria-label','مساعد المساعدة');
+box.innerHTML='<header><span>مساعد دوري العباقرة</span><span><button type="button" data-a="clear">مسح المحادثة</button><button type="button" data-a="close">إغلاق</button></span></header><div class="log" aria-live="polite"></div><form><input placeholder="اكتب سؤالك أو /start" maxlength="600" aria-label="رسالتك"><button class="btn solid" style="margin:0">إرسال</button></form>';
+document.body.appendChild(fab);document.body.appendChild(box);
+var log=box.querySelector('.log'),input=box.querySelector('input');
+var state={h:[],step:null,ticket:{}};
+try{state=JSON.parse(sessionStorage.getItem(KEY))||state}catch(e){}
+function save(){try{sessionStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
+function draw(m){
+  var el=document.createElement('div');
+  if(m.o){el.className='opts';m.o.forEach(function(o){
+    var b;
+    if(o[1].indexOf('http')===0||o[1].indexOf('mailto:')===0||/\.html$/.test(o[1])){b=document.createElement('a');b.href=o[1];if(!/\.html$/.test(o[1])){b.target='_blank';b.rel='noopener'}}
+    else{b=document.createElement('button');b.type='button';b.onclick=function(){user(o[0],o[1])}}
+    b.textContent=o[0];el.appendChild(b)})}
+  else{el.className='msg '+m.w;el.textContent=m.t}
+  log.appendChild(el);log.scrollTop=log.scrollHeight;
+}
+function push(m){state.h.push(m);if(state.h.length>60)state.h.shift();draw(m);save()}
+function say(t,o){push({w:'b',t:t});if(o)push({o:o})}
+function art(u,label){return[label||title[u]||u,u+'.html']}
+var HOME=['القائمة الرئيسية','/start'];
+var MENU={
+ '/start':['أهلاً بك في مساعد دوري العباقرة.\nاختر موضوعاً من الأزرار، أو اكتب سؤالك بكلماتك.',[['كيف ألعب؟','/play'],['حسابي','/account'],['النقاط والكوينز','/points'],['القواعد والحظر','/rules'],['الخصوصية','/privacy'],['مشكلة تقنية','/problem'],['مراسلة الدعم','/contact'],['كل الأوامر','/help']]],
+ '/help':['الأوامر المتاحة:\n/start القائمة الرئيسية\n/play شرح الألعاب\n/account الحساب\n/points النقاط والكوينز والمتجر\n/rules الشروط والحظر\n/ban متى يحظر الحساب\n/appeal الاستئناف\n/privacy الخصوصية\n/problem حل المشكلات\n/contact تجهيز رسالة للدعم\n/about من نحن\n/cancel إلغاء الخطوة الحالية',[HOME]],
+ '/play':['أي لعبة تريد شرحها؟',[art('match-online','المباراة المباشرة'),art('match-solo','اللعب المنفرد'),art('match-tools','أدوات المباراة'),art('xo','XO'),art('chess','الشطرنج'),art('sudoku','السودوكو'),art('kanji','ذاكرة الكانجي'),art('weekly-events','ألعاب الأسبوع'),HOME]],
+ '/account':['ما الذي تحتاجه في حسابك؟',[art('create-account','إنشاء حساب'),art('login-problems','لا أستطيع الدخول'),art('my-account','صفحة حسابي'),art('public-profile','ملفي العام'),art('delete-account','حذف الحساب'),HOME]],
+ '/points':['نقاط الصدارة تحدد ترتيبك، والكوينز للشراء من المتجر.',[art('points-rank','الترتيب والنقاط'),art('coins','الكوينز'),art('store','المتجر'),art('daily-checkin','التسجيل اليومي'),art('gifts-share','الهدايا والمشاركة'),HOME]],
+ '/rules':['قواعد الاستخدام:',[art('terms','شروط الاستخدام'),['متى يتم الحظر؟','/ban'],art('fair-play','منع الغش'),art('comments-conduct','التعليقات والسلوك'),art('security-content','المحتوى والأمان'),HOME]],
+ '/ban':['يحظر الحساب عند:\n1. مخالفة أي بند من شروط الاستخدام.\n2. استخدام أي وسيلة غش في أي مباراة.\n3. محاولة سرقة المحتوى أو اختراق الموقع.\n4. ترك تعليقات مسيئة أو مضللة.\n\nالعقوبة حسب حجم المخالفة: تحذير أو حظر مؤقت أو دائم.',[art('ban'),['كيف أستأنف؟','/appeal'],HOME]],
+ '/appeal':['يمكنك طلب مراجعة الحظر بالبريد أو تيليجرام. اذكر اسم حسابك وبريده وما حدث بصدق. الرد خلال 1 إلى 72 ساعة.',[art('appeal'),['جهّز رسالة استئناف','/contact'],HOME]],
+ '/privacy':['ما الذي تريد معرفته عن بياناتك؟',[art('privacy','سياسة الخصوصية'),art('ads-storage','الإعلانات والتخزين'),art('children','العمر وولي الأمر'),art('delete-account','حذف حسابي'),HOME]],
+ '/problem':['اختر المشكلة الأقرب:',[art('login-problems','تسجيل الدخول'),art('troubleshooting','الموقع أو اللعبة لا تعمل'),art('faq','الأسئلة الشائعة'),['مراسلة الدعم','/contact'],HOME]],
+ '/about':['دوري العباقرة منصة عربية للألعاب الذهنية، بدأ تطويرها في يوليو 2026.',[art('about','من نحن'),HOME]]
+};
+var KEYS=[[/^(السلام|سلام|مرحبا|اهلا|هاي|hi|hello)/,'/start'],[/(حظر|محظور|اتحظر|بان|ban)/,'/ban'],[/(استئناف|تظلم|فك الحظر|رفع الحظر)/,'/appeal'],[/(دعم|اتواصل|تواصل|ادمن|الاداره|راسل)/,'/contact']];
+function run(cmd){
+  var m=MENU[cmd];
+  if(m){say(m[0],m[1]&&m[1].filter(function(o){var x=/^([a-z-]+)\.html$/.exec(o[1]);return!x||title[x[1]]}));return true}
+  if(cmd==='/contact'){state.step='name';state.ticket={};say('سأجهز لك رسالة للدعم. ما اسم حسابك في الموقع؟\n(اكتب /cancel للإلغاء)');return true}
+  return false;
+}
+function ticket(v){
+  var t=state.ticket;
+  if(state.step==='name'){t.name=v;state.step='email';say('ما البريد المسجل به حسابك؟')}
+  else if(state.step==='email'){if(!/^\S+@\S+\.\S+$/.test(v)){say('صيغة البريد غير صحيحة، حاول مرة أخرى.');return}t.email=v;state.step='text';say('اشرح المشكلة بالتفصيل. لا تكتب رموز تحقق أو بيانات حساسة.')}
+  else{t.text=v;state.step=null;
+    var body='اسم الحساب: '+t.name+'\nالبريد: '+t.email+'\n\nالمشكلة:\n'+t.text;
+    say('هذه رسالتك:\n\n'+body+'\n\nلم تُرسل بعد. أرسلها بإحدى الطريقتين:',[['إرسال بالبريد','mailto:'+MAIL+'?subject='+encodeURIComponent('دعم دوري العباقرة')+'&body='+encodeURIComponent(body)],['فتح تيليجرام','https://t.me/share/url?url='+encodeURIComponent('https://dawry-el-3bakera.vercel.app')+'&text='+encodeURIComponent(body)],['محادثة @ahmedameenmk',TG],HOME])}
+}
+function user(label,value){
+  push({w:'u',t:label});
+  var v=(value||label).trim(),c=v.toLowerCase().split(/\s+/)[0];
+  if(c==='/cancel'){state.step=null;say('تم الإلغاء.',[HOME])}
+  else if(c.charAt(0)==='/'){state.step=null;if(!run(c))say('لا أعرف هذا الأمر. اكتب /help لعرض الأوامر.',[HOME])}
+  else if(state.step)ticket(v);
+  else{
+    var n=api.norm(v),k=null;
+    KEYS.forEach(function(p){if(!k&&p[0].test(n))k=p[1]});
+    if(k)run(k);
+    else{var r=api.search(v).slice(0,4);
+      if(r.length)say('وجدت هذه المقالات:',r.map(function(x){return art(x.d.u)}).concat([['لم أجد إجابتي','/contact'],HOME]));
+      else say('لم أجد إجابة لسؤالك. جرّب كلمات أخرى، أو راسل الدعم.',[['مراسلة الدعم','/contact'],HOME])}
+  }
+  save();
+}
+function open(){box.classList.add('open');fab.hidden=true;if(!state.h.length)run('/start');input.focus()}
+function close(){box.classList.remove('open');fab.hidden=false}
+fab.onclick=open;
+box.querySelector('[data-a=close]').onclick=close;
+box.querySelector('[data-a=clear]').onclick=function(){state={h:[],step:null,ticket:{}};log.innerHTML='';run('/start')};
+box.querySelector('form').onsubmit=function(e){e.preventDefault();var v=input.value.trim();if(!v)return;input.value='';user(v)};
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&box.classList.contains('open'))close()});
+state.h.forEach(draw);
+[].forEach.call(document.querySelectorAll('[data-bot]'),function(b){b.onclick=open});
+if(location.hash==='#start')open();
+};
